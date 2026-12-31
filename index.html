@@ -34,53 +34,42 @@
       display: block;
     }
 
-    /* Bar Tombol Pilih Gambar */
-    .picker-bar {
+    /* Bar Skor Ringkas */
+    .score-bar {
       position: absolute;
       top: 10px;
-      left: 10px;
-      right: 10px;
+      left: 15px;
+      right: 15px;
       display: flex;
-      gap: 6px;
-      z-index: 20;
-    }
-    .picker-btn {
-      flex: 1;
-      background: rgba(20, 12, 8, 0.9);
-      border: 1px dashed #ffd700;
+      justify-content: space-between;
+      align-items: center;
+      background: rgba(20, 12, 8, 0.85);
+      border: 1px solid rgba(212, 175, 55, 0.65);
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 12px;
       color: #ffd700;
-      font-size: 11px;
-      font-weight: bold;
-      padding: 8px 4px;
-      border-radius: 6px;
-      text-align: center;
-      cursor: pointer;
-    }
-    .picker-btn.loaded {
-      border-style: solid;
-      border-color: #4caf50;
-      color: #81c784;
-    }
-    input[type="file"] {
-      display: none;
+      z-index: 10;
+      pointer-events: none;
     }
 
     /* UI HUD */
     .hud {
       position: absolute;
-      top: 56px;
+      top: 52px;
       left: 15px;
       right: 15px;
       display: flex;
       justify-content: space-between;
       pointer-events: none;
+      z-index: 10;
     }
     .status-box {
       background: rgba(31, 19, 11, 0.85);
       border: 1px solid #d4af37;
       border-radius: 8px;
       padding: 8px 12px;
-      width: 45%;
+      width: 46%;
     }
     .status-name {
       font-size: 13px;
@@ -115,32 +104,42 @@
       right: 15px;
       display: flex;
       gap: 10px;
+      z-index: 10;
     }
     button {
       flex: 1;
-      padding: 14px;
+      padding: 14px 8px;
       border: 2px solid #ffd700;
       background: linear-gradient(to bottom, #8a4513, #522506);
       color: #fff;
       font-weight: bold;
-      font-size: 14px;
+      font-size: 13px;
       border-radius: 10px;
       cursor: pointer;
       box-shadow: 0 4px 0 #3a1902;
       text-transform: uppercase;
       transition: all 0.1s;
     }
-    button:active {
+    button:active:not(:disabled) {
       transform: translateY(3px);
       box-shadow: 0 1px 0 #3a1902;
+    }
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
     }
     button.heal {
       background: linear-gradient(to bottom, #2e7d32, #1b5e20);
       border-color: #81c784;
     }
+    button.reset {
+      background: linear-gradient(to bottom, #b8860b, #6b4c05);
+      border-color: #fff0a8;
+      color: #fff;
+    }
     #announcer {
       position: absolute;
-      top: 155px;
+      top: 152px;
       left: 0;
       right: 0;
       text-align: center;
@@ -149,11 +148,24 @@
       color: #ff3300;
       text-shadow: 2px 2px 0 #000, -1px -1px 0 #000;
       pointer-events: none;
+      z-index: 10;
       animation: pulse 1s infinite alternate;
+    }
+    #status-note {
+      position: absolute;
+      top: 184px;
+      left: 15px;
+      right: 15px;
+      text-align: center;
+      font-size: 11px;
+      color: #ffe082;
+      text-shadow: 1px 1px 2px #000;
+      pointer-events: none;
+      z-index: 10;
     }
     @keyframes pulse {
       from { transform: scale(1); }
-      to { transform: scale(1.1); }
+      to { transform: scale(1.08); }
     }
   </style>
 </head>
@@ -162,20 +174,10 @@
   <div id="game-container">
     <canvas id="gameCanvas" width="540" height="960"></canvas>
 
-    <!-- Tombol Pilih Gambar dari HP -->
-    <div class="picker-bar">
-      <label class="picker-btn" id="lbl-arena">
-        + Arena
-        <input type="file" id="input-arena" accept="image/*">
-      </label>
-      <label class="picker-btn" id="lbl-player">
-        + Ayam Merah
-        <input type="file" id="input-player" accept="image/*">
-      </label>
-      <label class="picker-btn" id="lbl-enemy">
-        + Ayam Hitam
-        <input type="file" id="input-enemy" accept="image/*">
-      </label>
+    <div class="score-bar">
+      <span id="score-player">Menang: 0</span>
+      <span id="heal-info">Rawat: 2x</span>
+      <span id="score-enemy">Kalah: 0</span>
     </div>
 
     <div class="hud">
@@ -191,12 +193,17 @@
       </div>
     </div>
 
-    <div id="announcer">PILIH GAMBAR DULU DI ATAS!</div>
+    <div id="announcer">MEMUAT ASET...</div>
+    <div id="status-note"></div>
 
-    <div class="controls">
-      <button onclick="playerAttack('patuk')">Patuk</button>
-      <button onclick="playerAttack('lompat')">Taji Lompat</button>
-      <button class="heal" onclick="playerHeal()">Rawat (Heal)</button>
+    <div class="controls" id="battle-controls">
+      <button id="btn-patuk" onclick="playerAttack('patuk')">Patuk</button>
+      <button id="btn-lompat" onclick="playerAttack('lompat')">Taji Lompat</button>
+      <button id="btn-heal" class="heal" onclick="playerHeal()">Rawat (Heal)</button>
+    </div>
+
+    <div class="controls" id="reset-controls" style="display: none;">
+      <button class="reset" onclick="resetBattle()">Main Lagi (Reset)</button>
     </div>
   </div>
 
@@ -204,38 +211,58 @@
     const canvas = document.getElementById("gameCanvas");
     const ctx = canvas.getContext("2d");
 
-    // Objek Gambar (mencoba muat otomatis dulu jika ada)
-    const imgArena = new Image();
-    imgArena.src = './arena.jpg';
+    const SCORE_KEY = "tarung_ayam_score_v1";
+    let scores = loadScores();
 
-    const imgPlayer = new Image();
-    imgPlayer.src = './ayam-pemain.png';
-
-    const imgEnemy = new Image();
-    imgEnemy.src = './ayam-lawan.png';
-
-    // Fungsi Pilih Gambar Langsung dari HP
-    function setupPicker(inputId, labelId, imgObj, doneText) {
-      const input = document.getElementById(inputId);
-      const label = document.getElementById(labelId);
-
-      input.addEventListener("change", (e) => {
-        const file = e.target.files[0];
-        if (!file) return;
-        const url = URL.createObjectURL(file);
-        imgObj.src = url;
-        label.textContent = "✓ " + doneText;
-        label.classList.add("loaded");
-        announce("SIAP BERTARUNG!");
-      });
+    function loadScores() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(SCORE_KEY));
+        return {
+          win: Number(saved?.win) || 0,
+          loss: Number(saved?.loss) || 0
+        };
+      } catch {
+        return { win: 0, loss: 0 };
+      }
     }
 
-    setupPicker("input-arena", "lbl-arena", imgArena, "Arena");
-    setupPicker("input-player", "lbl-player", imgPlayer, "Merah");
-    setupPicker("input-enemy", "lbl-enemy", imgEnemy, "Hitam");
+    function saveScores() {
+      try {
+        localStorage.setItem(SCORE_KEY, JSON.stringify(scores));
+      } catch {}
+    }
 
-    // State Game
+    const imgArena = new Image();
+    const imgPlayer = new Image();
+    const imgEnemy = new Image();
+
+    let assetErrors = [];
+    let assetsReady = 0;
+
+    function loadAsset(img, src, label) {
+      img.onload = () => {
+        assetsReady++;
+        if (assetsReady === 3 && assetErrors.length === 0) {
+          document.getElementById("status-note").textContent = "";
+          announce("SIAP BERTARUNG!");
+          syncControls();
+        }
+      };
+      img.onerror = () => {
+        assetErrors.push(label);
+        document.getElementById("status-note").textContent = "Gagal memuat: " + assetErrors.join(", ");
+        announce("CEK FILE ASET");
+      };
+      img.src = src;
+    }
+
+    loadAsset(imgArena, "./arena.jpg", "arena.jpg");
+    loadAsset(imgPlayer, "./ayam-pemain.png", "ayam-pemain.png");
+    loadAsset(imgEnemy, "./ayam-lawan.png", "ayam-lawan.png");
+
     let isTurn = true;
+    let roundOver = false;
+    const timeouts = [];
     const particles = [];
     const damageTexts = [];
 
@@ -272,119 +299,191 @@
       timer: 0
     };
 
+    function schedule(fn, delay) {
+      const id = setTimeout(fn, delay);
+      timeouts.push(id);
+      return id;
+    }
+
+    function clearScheduled() {
+      while (timeouts.length) clearTimeout(timeouts.pop());
+    }
+
     function announce(msg) {
       document.getElementById("announcer").textContent = msg;
+    }
+
+    function syncControls() {
+      const disabled = !isTurn || roundOver || player.hp <= 0 || enemy.hp <= 0;
+      document.getElementById("btn-patuk").disabled = disabled;
+      document.getElementById("btn-lompat").disabled = disabled;
+      document.getElementById("btn-heal").disabled = disabled || player.healsLeft <= 0;
+
+      document.getElementById("battle-controls").style.display = roundOver ? "none" : "flex";
+      document.getElementById("reset-controls").style.display = roundOver ? "flex" : "none";
+    }
+
+    function updateHUD() {
+      document.getElementById("player-hp").style.width = `${(player.hp / player.maxHp) * 100}%`;
+      document.getElementById("player-hp-text").textContent = `${player.hp} / ${player.maxHp} HP`;
+
+      document.getElementById("enemy-hp").style.width = `${(enemy.hp / enemy.maxHp) * 100}%`;
+      document.getElementById("enemy-hp-text").textContent = `${enemy.hp} / ${enemy.maxHp} HP`;
+
+      document.getElementById("score-player").textContent = `Menang: ${scores.win}`;
+      document.getElementById("score-enemy").textContent = `Kalah: ${scores.loss}`;
+      document.getElementById("heal-info").textContent = `Rawat: ${player.healsLeft}x`;
     }
 
     function spawnParticles(x, y, count, color) {
       for (let i = 0; i < count; i++) {
         particles.push({
-          x: x,
-          y: y,
+          x, y,
           vx: (Math.random() - 0.5) * 8,
           vy: (Math.random() - 0.5) * 8 - 3,
           size: Math.random() * 5 + 3,
           life: 1,
-          color: color,
+          color,
           gravity: 0.15
         });
       }
     }
 
     function spawnDamageText(text, x, y, color = "#ff3300") {
-      damageTexts.push({
-        text: text,
-        x: x,
-        y: y,
-        vy: -2,
-        life: 1,
-        color: color
-      });
+      damageTexts.push({ text, x, y, vy: -2, life: 1, color });
+    }
+
+    function finishRound(winner) {
+      roundOver = true;
+      isTurn = false;
+      if (winner === "player") {
+        scores.win++;
+        announce("JAGO MERAH MENANG!");
+      } else {
+        scores.loss++;
+        announce("JAGO HITAM MENANG!");
+      }
+      saveScores();
+      updateHUD();
+      syncControls();
     }
 
     function playerAttack(type) {
-      if (!isTurn || player.hp <= 0 || enemy.hp <= 0) return;
+      if (!isTurn || roundOver) return;
       isTurn = false;
+      syncControls();
+
       player.state = "attack";
       player.timer = 0;
 
-      let damage = type === 'patuk' ? Math.floor(Math.random() * 12) + 8 : Math.floor(Math.random() * 18) + 12;
+      let damage = type === "patuk"
+        ? Math.floor(Math.random() * 12) + 8
+        : Math.floor(Math.random() * 18) + 12;
       const isCritical = Math.random() < 0.25;
       if (isCritical) damage = Math.floor(damage * 1.5);
 
-      announce(type === 'patuk' ? "JAGO MERAH MEMATUK!" : "TAJI LOMPAT MENYERANG!");
+      announce(type === "patuk" ? "JAGO MERAH MEMATUK!" : "TAJI LOMPAT MENYERANG!");
 
-      setTimeout(() => {
+      schedule(() => {
         enemy.hp = Math.max(0, enemy.hp - damage);
         enemy.state = "hurt";
         enemy.timer = 0;
-        updateBars();
+        updateHUD();
 
         spawnParticles(enemy.x, enemy.y - 40, 15, "#a13110");
-        spawnDamageText(isCritical ? `KRITIKAL! -${damage}` : `-${damage}`, enemy.x, enemy.y - 80, isCritical ? "#ffd700" : "#ff3300");
+        spawnDamageText(
+          isCritical ? `KRITIKAL! -${damage}` : `-${damage}`,
+          enemy.x,
+          enemy.y - 80,
+          isCritical ? "#ffd700" : "#ff3300"
+        );
 
         if (enemy.hp <= 0) {
-          announce("JAGO MERAH MENANG!");
+          finishRound("player");
         } else {
-          setTimeout(enemyTurn, 1500);
+          schedule(enemyTurn, 1400);
         }
       }, 500);
     }
 
     function playerHeal() {
-      if (!isTurn || player.hp <= 0 || player.healsLeft <= 0) return;
+      if (!isTurn || roundOver || player.healsLeft <= 0) return;
       if (player.hp >= player.maxHp) {
         announce("DARAH SUDAH PENUH!");
         return;
       }
 
       isTurn = false;
+      syncControls();
+
       player.healsLeft--;
       const healAmount = 25;
       player.hp = Math.min(player.maxHp, player.hp + healAmount);
-      updateBars();
+      updateHUD();
 
       spawnParticles(player.x, player.y - 40, 12, "#4caf50");
       spawnDamageText(`+${healAmount} HP`, player.x, player.y - 80, "#4caf50");
       announce("JAGO MERAH MERAWAT DIRI!");
 
-      setTimeout(enemyTurn, 1400);
+      schedule(enemyTurn, 1300);
     }
 
     function enemyTurn() {
-      if (enemy.hp <= 0) return;
+      if (roundOver || enemy.hp <= 0) return;
 
       enemy.state = "attack";
       enemy.timer = 0;
 
       const isSpecial = Math.random() < 0.4;
-      let damage = isSpecial ? Math.floor(Math.random() * 16) + 12 : Math.floor(Math.random() * 10) + 6;
+      const damage = isSpecial
+        ? Math.floor(Math.random() * 16) + 12
+        : Math.floor(Math.random() * 10) + 6;
       announce(isSpecial ? "JAGO HITAM MENERJANG!" : "JAGO HITAM MEMATUK!");
 
-      setTimeout(() => {
+      schedule(() => {
         player.hp = Math.max(0, player.hp - damage);
         player.state = "hurt";
         player.timer = 0;
-        updateBars();
+        updateHUD();
 
         spawnParticles(player.x, player.y - 40, 15, "#222222");
         spawnDamageText(`-${damage}`, player.x, player.y - 80, "#ff5500");
 
         if (player.hp <= 0) {
-          announce("JAGO HITAM MENANG!");
+          finishRound("enemy");
         } else {
           isTurn = true;
           announce("GILIRANMU!");
+          syncControls();
         }
       }, 500);
     }
 
-    function updateBars() {
-      document.getElementById("player-hp").style.width = `${(player.hp / player.maxHp) * 100}%`;
-      document.getElementById("player-hp-text").textContent = `${player.hp} / 100 HP`;
+    function resetBattle() {
+      clearScheduled();
+      player.hp = player.maxHp;
+      player.healsLeft = 2;
+      player.state = "idle";
+      player.timer = 0;
+      player.x = player.baseX;
+      player.y = player.baseY;
+      player.angle = 0;
 
-      document.getElementById("enemy-hp").style.width = `${(enemy.hp / enemy.maxHp) * 100}%`;
-      document.getElementById("enemy-hp-text").textContent = `${enemy.hp} / 100 HP`;
+      enemy.hp = enemy.maxHp;
+      enemy.state = "idle";
+      enemy.timer = 0;
+      enemy.x = enemy.baseX;
+      enemy.y = enemy.baseY;
+      enemy.angle = 0;
+
+      particles.length = 0;
+      damageTexts.length = 0;
+      roundOver = false;
+      isTurn = true;
+
+      updateHUD();
+      syncControls();
+      announce("RONDE BARU! GILIRANMU!");
     }
 
     function updateEntities(time) {
@@ -462,7 +561,6 @@
     function draw() {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-      // 1. Arena
       if (imgArena.complete && imgArena.naturalWidth > 0) {
         ctx.drawImage(imgArena, 0, 0, canvas.width, canvas.height);
       } else {
@@ -470,7 +568,6 @@
         ctx.fillRect(0, 0, canvas.width, canvas.height);
       }
 
-      // 2. Bayangan Karakter (2.5D Grounding)
       ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
       ctx.beginPath();
       ctx.ellipse(player.x, player.baseY - 5, 45, 12, 0, 0, Math.PI * 2);
@@ -480,7 +577,6 @@
       ctx.ellipse(enemy.x, enemy.baseY - 5, 45, 12, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // 3. Ayam Pemain
       if (imgPlayer.complete && imgPlayer.naturalWidth > 0) {
         ctx.save();
         ctx.translate(player.x, player.y);
@@ -490,7 +586,6 @@
         ctx.restore();
       }
 
-      // 4. Ayam Lawan
       if (imgEnemy.complete && imgEnemy.naturalWidth > 0) {
         ctx.save();
         ctx.translate(enemy.x, enemy.y);
@@ -500,7 +595,6 @@
         ctx.restore();
       }
 
-      // 5. Partikel
       particles.forEach(p => {
         ctx.fillStyle = p.color;
         ctx.globalAlpha = p.life;
@@ -510,7 +604,6 @@
         ctx.globalAlpha = 1;
       });
 
-      // 6. Teks Damage
       damageTexts.forEach(d => {
         ctx.fillStyle = d.color;
         ctx.font = "bold 20px sans-serif";
@@ -530,6 +623,8 @@
       requestAnimationFrame(gameLoop);
     }
 
+    updateHUD();
+    syncControls();
     requestAnimationFrame(gameLoop);
   </script>
 </body>
