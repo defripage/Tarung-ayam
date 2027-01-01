@@ -2,7 +2,11 @@ window.GAME_ASSETS = {
   arenas: {
     saung_utama: {
       label: "Saung Utama",
-      src: "./arena.jpg"
+      src: "./arena.jpg",
+      slots: {
+        left: { x: 150, y: 670, facing: 1 },
+        right: { x: 390, y: 660, facing: -1 }
+      }
     }
   },
   fighters: {
@@ -12,9 +16,8 @@ window.GAME_ASSETS = {
       maxHp: 110,
       width: 150,
       height: 150,
+      footOffsetY: 0,
       particleColor: "#a13110",
-      baseX: 150,
-      baseY: 670,
       stats: {
         attackPower: 15,
         attackSpeed: 1.0,
@@ -42,9 +45,8 @@ window.GAME_ASSETS = {
       maxHp: 110,
       width: 160,
       height: 160,
-      particleColor: "#222222",
-      baseX: 390,
-      baseY: 660,
+      footOffsetY: 0,
+      particleColor: "#e0e0e0",
       stats: {
         attackPower: 13,
         attackSpeed: 1.5,
@@ -72,9 +74,8 @@ window.GAME_ASSETS = {
       maxHp: 110,
       width: 160,
       height: 160,
+      footOffsetY: 0,
       particleColor: "#222222",
-      baseX: 390,
-      baseY: 660,
       stats: {
         attackPower: 13,
         attackSpeed: 1.2,
@@ -102,9 +103,8 @@ window.GAME_ASSETS = {
       maxHp: 110,
       width: 160,
       height: 160,
-      particleColor: "#222222",
-      baseX: 390,
-      baseY: 660,
+      footOffsetY: 0,
+      particleColor: "#444444",
       stats: {
         attackPower: 13,
         attackSpeed: 0.9,
