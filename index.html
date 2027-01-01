@@ -23,31 +23,35 @@
         <div class="hp-bar-bg"><div id="player-hp" class="hp-bar-fill"></div></div>
         <div id="player-hp-text" class="hp-text">100 / 100 HP</div>
       </div>
-      <div class="status-box" style="text-align: right;">
+      <div class="status-box status-box--right">
         <div class="status-name" id="enemy-name">🐓 Jago Hitam</div>
         <div class="hp-bar-bg"><div id="enemy-hp" class="hp-bar-fill"></div></div>
-        <div id="enemy-hp-text" class="hp-text" style="text-align: left;">100 / 100 HP</div>
+        <div id="enemy-hp-text" class="hp-text status-box--left">100 / 100 HP</div>
       </div>
     </div>
 
     <div id="announcer">MEMUAT ASET...</div>
     <div id="status-note"></div>
-    <select id="select-player" aria-label="Pilih Fighter Kiri"></select>
-<select id="select-enemy" aria-label="Pilih Fighter Kanan"></select>
 
+    <div class="bottom-bar">
+      <div class="fighter-pickers" id="fighter-pickers">
+        <select id="select-player" aria-label="Pilih Fighter Kiri"></select>
+        <select id="select-enemy" aria-label="Pilih Fighter Kanan"></select>
+      </div>
 
-    <div class="controls" id="start-controls">
-      <button id="btn-start" type="button">MULAI PERTARUNGAN</button>
-    </div>
+      <div class="controls" id="start-controls">
+        <button id="btn-start" type="button">MULAI PERTARUNGAN</button>
+      </div>
 
-    <div class="controls" id="battle-controls" style="display: none;">
-      <button id="btn-patuk" type="button">Patuk</button>
-      <button id="btn-lompat" type="button">Taji Lompat</button>
-      <button id="btn-heal" class="heal" type="button">Rawat (Heal)</button>
-    </div>
+      <div class="controls" id="battle-controls" style="display: none;">
+        <button id="btn-patuk" type="button">Patuk</button>
+        <button id="btn-lompat" type="button">Taji Lompat</button>
+        <button id="btn-heal" class="heal" type="button">Rawat (Heal)</button>
+      </div>
 
-    <div class="controls" id="reset-controls" style="display: none;">
-      <button id="btn-reset" class="reset" type="button">Main Lagi (Reset)</button>
+      <div class="controls" id="reset-controls" style="display: none;">
+        <button id="btn-reset" class="reset" type="button">Main Lagi (Reset)</button>
+      </div>
     </div>
   </div>
 
