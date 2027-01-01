@@ -406,3 +406,122 @@ requestAnimationFrame(function gameLoop(time) {
   draw();
   requestAnimationFrame(gameLoop);
 });
+// Di dalam createFighterState(cfg), tambahkan:
+// poses: cfg.poses || {},
+// poseImages: {},
+// dodgeChance: cfg.dodgeChance ?? 0.18,
+// flashTimer: 0
+
+function preloadFighterPoses(fighter, fallbackImg) {
+  const poseMap = fighter.poses || {};
+  Object.entries(poseMap).forEach(([mode, src]) => {
+    if (!src) return;
+    const img = new Image();
+    img.onload = () => {
+      fighter.poseImages[mode] = img;
+    };
+    img.onerror = () => {
+      // Biarkan fallback ke gambar utama / animasi prosedural
+    };
+    img.src = src;
+  });
+  fighter.poseImages.idle = fallbackImg;
+}
+function resolveHit(attacker, defender, baseDamage, isCritical, hitLabel) {
+  const dodged = Math.random() < defender.dodgeChance;
+
+  if (dodged) {
+    defender.state = "dodge";
+    defender.timer = 0;
+    spawnParticles(defender.x, defender.baseY - 10, 8, "#ffe082");
+    spawnDamageText("MENGHINDAR!", defender.x, defender.y - 85, "#81d4fa");
+    announce(`${defender.id} MENGHINDAR!`);
+    return;
+  }
+
+  defender.hp = Math.max(0, defender.hp - baseDamage);
+  defender.state = "hurt";
+  defender.timer = 0;
+  defender.flashTimer = 10;
+  updateHUD();
+
+  spawnParticles(defender.x, defender.y - 40, 15, defender.particleColor);
+  spawnDamageText(
+    isCritical ? `KRITIKAL! -${baseDamage}` : `-${baseDamage}`,
+    defender.x,
+    defender.y - 80,
+    isCritical ? "#ffd700" : "#ff3300"
+  );
+  if (hitLabel) announce(hitLabel);
+}
+function updateFighterMotion(fighter, time, dir, phaseOffset) {
+  if (fighter.flashTimer > 0) fighter.flashTimer--;
+
+  if (fighter.state === "idle") {
+    const breathe = Math.sin(time * 0.006 + phaseOffset);
+    fighter.scaleY = 1 + breathe * 0.03;
+    fighter.scaleX = 1 - breathe * 0.015;
+    fighter.x += (fighter.baseX - fighter.x) * 0.2;
+    fighter.y = fighter.baseY + breathe * 2;
+    fighter.angle += (0 - fighter.angle) * 0.25;
+  } else if (fighter.state === "attack") {
+    fighter.timer++;
+    if (fighter.timer < 15) {
+      const t = fighter.timer / 15;
+      fighter.x = fighter.baseX + dir * t * 115;
+      fighter.y = fighter.baseY - Math.sin(t * Math.PI) * 45;
+      fighter.angle = dir * 0.16;
+      fighter.scaleX = 1.08;
+      fighter.scaleY = 0.94;
+    } else if (fighter.timer < 30) {
+      const back = (fighter.timer - 15) / 15;
+      fighter.x = fighter.baseX + dir * 115 * (1 - back);
+      fighter.y = fighter.baseY;
+      fighter.angle = 0;
+      fighter.scaleX = 1;
+      fighter.scaleY = 1;
+    } else {
+      fighter.state = "idle";
+    }
+  } else if (fighter.state === "dodge") {
+    fighter.timer++;
+    const t = Math.min(1, fighter.timer / 22);
+    const arc = Math.sin(t * Math.PI);
+    fighter.x = fighter.baseX - dir * arc * 60;
+    fighter.y = fighter.baseY - arc * 26;
+    fighter.angle = -dir * 0.22 * arc;
+    fighter.scaleX = 1 + arc * 0.08;
+    fighter.scaleY = 1 - arc * 0.12;
+    if (fighter.timer >= 24) fighter.state = "idle";
+  } else if (fighter.state === "hurt") {
+    fighter.timer++;
+    const shake = Math.sin(fighter.timer * 1.8) * 6;
+    fighter.x = fighter.baseX - dir * 16 + shake;
+    fighter.y = fighter.baseY;
+    fighter.angle = -dir * 0.14;
+    fighter.scaleX = 0.94;
+    fighter.scaleY = 1.05;
+    if (fighter.timer > 18) fighter.state = "idle";
+  }
+}
+function drawFighter(fighter, fallbackImg) {
+  const sprite =
+    (fighter.poseImages && fighter.poseImages[fighter.state]?.complete && fighter.poseImages[fighter.state]?.naturalWidth > 0)
+      ? fighter.poseImages[fighter.state]
+      : fallbackImg;
+
+  if (!sprite || !sprite.complete || sprite.naturalWidth === 0) return;
+
+  ctx.save();
+  ctx.translate(fighter.x, fighter.y);
+  ctx.rotate(fighter.angle);
+  ctx.scale(fighter.scaleX, fighter.scaleY);
+  ctx.drawImage(sprite, -fighter.width / 2, -fighter.height, fighter.width, fighter.height);
+
+  if (fighter.flashTimer > 0) {
+    ctx.globalAlpha = Math.min(0.45, fighter.flashTimer * 0.045);
+    ctx.fillStyle = "#ff5252";
+    ctx.fillRect(-fighter.width / 2, -fighter.height, fighter.width, fighter.height);
+  }
+  ctx.restore();
+}
