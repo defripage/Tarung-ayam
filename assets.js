@@ -2,7 +2,7 @@ window.GAME_ASSETS = {
   arenas: {
     saung_utama: {
       label: "Saung Utama",
-      src: "./arena.jpg",
+      src: "./ringtinju.jpg",
       slots: {
         left: { x: 150, y: 670, facing: 1 },
         right: { x: 390, y: 660, facing: -1 }
@@ -41,7 +41,7 @@ window.GAME_ASSETS = {
     },
     jago_putih: {
       label: "🐓 Jago Putih",
-      src: "./putihidle.png",
+      src: "./putihmenang.png",
       maxHp: 110,
       width: 160,
       height: 160,
@@ -100,7 +100,7 @@ window.GAME_ASSETS = {
     },
     jago_botak: {
       label: "🐓 Jago Botak",
-      src: "./botakidle.png",
+      src: "./botakmenang.png",
       maxHp: 110,
       width: 160,
       height: 160,
