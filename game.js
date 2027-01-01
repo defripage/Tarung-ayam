@@ -34,6 +34,10 @@ function createFighterState(cfg) {
     hp: cfg.maxHp,
     maxHp: cfg.maxHp,
     particleColor: cfg.particleColor,
+    poses: cfg.poses || {},
+    poseImages: {},
+    dodgeChance: cfg.dodgeChance ?? 0.18,
+    flashTimer: 0,
     scaleX: 1,
     scaleY: 1,
     angle: 0,
@@ -45,6 +49,23 @@ function createFighterState(cfg) {
 
 const player = createFighterState(playerConfig);
 const enemy = createFighterState(enemyConfig);
+
+function preloadFighterPoses(fighter, fallbackImg) {
+  const poseMap = fighter.poses || {};
+  fighter.poseImages.idle = fallbackImg;
+
+  Object.entries(poseMap).forEach(([mode, src]) => {
+    if (!src) return;
+    const img = new Image();
+    img.onload = () => {
+      fighter.poseImages[mode] = img;
+    };
+    img.onerror = () => {
+      // Fallback otomatis ke gambar utama / animasi prosedural
+    };
+    img.src = src;
+  });
+}
 
 function loadScores() {
   try {
@@ -136,6 +157,35 @@ function finishRound(winner) {
   syncControls();
 }
 
+function resolveHit(attacker, defender, baseDamage, isCritical, hitLabel) {
+  const dodged = Math.random() < defender.dodgeChance;
+
+  if (dodged) {
+    defender.state = "dodge";
+    defender.timer = 0;
+    spawnParticles(defender.x, defender.baseY - 10, 8, "#ffe082");
+    spawnDamageText("MENGHINDAR!", defender.x, defender.y - 85, "#81d4fa");
+    announce(`${defender.id} MENGHINDAR!`);
+    return false;
+  }
+
+  defender.hp = Math.max(0, defender.hp - baseDamage);
+  defender.state = "hurt";
+  defender.timer = 0;
+  defender.flashTimer = 10;
+  updateHUD();
+
+  spawnParticles(defender.x, defender.y - 40, 15, defender.particleColor);
+  spawnDamageText(
+    isCritical ? `KRITIKAL! -${baseDamage}` : `-${baseDamage}`,
+    defender.x,
+    defender.y - 80,
+    isCritical ? "#ffd700" : "#ff3300"
+  );
+  if (hitLabel) announce(hitLabel);
+  return true;
+}
+
 function playerAttack(type) {
   if (!isTurn || roundOver) return;
   isTurn = false;
@@ -153,18 +203,7 @@ function playerAttack(type) {
   announce(type === "patuk" ? "JAGO MERAH MEMATUK!" : "TAJI LOMPAT MENYERANG!");
 
   schedule(() => {
-    enemy.hp = Math.max(0, enemy.hp - damage);
-    enemy.state = "hurt";
-    enemy.timer = 0;
-    updateHUD();
-
-    spawnParticles(enemy.x, enemy.y - 40, 15, enemy.particleColor);
-    spawnDamageText(
-      isCritical ? `KRITIKAL! -${damage}` : `-${damage}`,
-      enemy.x,
-      enemy.y - 80,
-      isCritical ? "#ffd700" : "#ff3300"
-    );
+    resolveHit(player, enemy, damage, isCritical);
 
     if (enemy.hp <= 0) {
       finishRound("player");
@@ -209,13 +248,7 @@ function enemyTurn() {
   announce(isSpecial ? "JAGO HITAM MENERJANG!" : "JAGO HITAM MEMATUK!");
 
   schedule(() => {
-    player.hp = Math.max(0, player.hp - damage);
-    player.state = "hurt";
-    player.timer = 0;
-    updateHUD();
-
-    spawnParticles(player.x, player.y - 40, 15, player.particleColor);
-    spawnDamageText(`-${damage}`, player.x, player.y - 80, "#ff5500");
+    resolveHit(enemy, player, damage, false);
 
     if (player.hp <= 0) {
       finishRound("enemy");
@@ -229,8 +262,13 @@ function enemyTurn() {
 
 function resetBattle() {
   clearScheduled();
+  const savedPlayerPoses = player.poseImages;
+  const savedEnemyPoses = enemy.poseImages;
+
   Object.assign(player, createFighterState(playerConfig));
   Object.assign(enemy, createFighterState(enemyConfig));
+  player.poseImages = savedPlayerPoses;
+  enemy.poseImages = savedEnemyPoses;
 
   particles.length = 0;
   damageTexts.length = 0;
@@ -242,218 +280,6 @@ function resetBattle() {
   announce("RONDE BARU! GILIRANMU!");
 }
 
-function updateEntities(time) {
-  if (player.state === "idle") {
-    const breathe = Math.sin(time * 0.006);
-    player.scaleY = 1 + breathe * 0.03;
-    player.scaleX = 1 - breathe * 0.015;
-    player.y = player.baseY + breathe * 2;
-    player.x = player.baseX;
-  } else if (player.state === "attack") {
-    player.timer++;
-    if (player.timer < 15) {
-      player.x = player.baseX + (player.timer / 15) * 110;
-      player.y = player.baseY - Math.sin((player.timer / 15) * Math.PI) * 40;
-      player.angle = 0.12;
-    } else if (player.timer < 30) {
-      const back = (player.timer - 15) / 15;
-      player.x = player.baseX + 110 * (1 - back);
-      player.y = player.baseY;
-      player.angle = 0;
-    } else {
-      player.state = "idle";
-    }
-  } else if (player.state === "hurt") {
-    player.timer++;
-    player.x = player.baseX - 15 + Math.sin(player.timer * 1.5) * 5;
-    player.angle = -0.1;
-    if (player.timer > 18) player.state = "idle";
-  }
-
-  if (enemy.state === "idle") {
-    const breathe = Math.sin(time * 0.0055 + 1);
-    enemy.scaleY = 1 + breathe * 0.03;
-    enemy.scaleX = 1 - breathe * 0.015;
-    enemy.y = enemy.baseY + breathe * 2;
-    enemy.x = enemy.baseX;
-  } else if (enemy.state === "attack") {
-    enemy.timer++;
-    if (enemy.timer < 15) {
-      enemy.x = enemy.baseX - (enemy.timer / 15) * 110;
-      enemy.y = enemy.baseY - Math.sin((enemy.timer / 15) * Math.PI) * 40;
-      enemy.angle = -0.12;
-    } else if (enemy.timer < 30) {
-      const back = (enemy.timer - 15) / 15;
-      enemy.x = enemy.baseX - 110 * (1 - back);
-      enemy.y = enemy.baseY;
-      enemy.angle = 0;
-    } else {
-      enemy.state = "idle";
-    }
-  } else if (enemy.state === "hurt") {
-    enemy.timer++;
-    enemy.x = enemy.baseX + 15 + Math.sin(enemy.timer * 1.5) * 5;
-    enemy.angle = 0.1;
-    if (enemy.timer > 18) enemy.state = "idle";
-  }
-
-  for (let i = particles.length - 1; i >= 0; i--) {
-    const p = particles[i];
-    p.x += p.vx;
-    p.y += p.vy;
-    p.vy += p.gravity;
-    p.life -= 0.025;
-    if (p.life <= 0) particles.splice(i, 1);
-  }
-
-  for (let i = damageTexts.length - 1; i >= 0; i--) {
-    const d = damageTexts[i];
-    d.y += d.vy;
-    d.life -= 0.02;
-    if (d.life <= 0) damageTexts.splice(i, 1);
-  }
-}
-
-function draw() {
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-  if (imgArena.complete && imgArena.naturalWidth > 0) {
-    ctx.drawImage(imgArena, 0, 0, canvas.width, canvas.height);
-  } else {
-    ctx.fillStyle = "#3a2312";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-  }
-
-  ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
-  ctx.beginPath();
-  ctx.ellipse(player.x, player.baseY - 5, 45, 12, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.beginPath();
-  ctx.ellipse(enemy.x, enemy.baseY - 5, 45, 12, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  if (imgPlayer.complete && imgPlayer.naturalWidth > 0) {
-    ctx.save();
-    ctx.translate(player.x, player.y);
-    ctx.rotate(player.angle);
-    ctx.scale(player.scaleX, player.scaleY);
-    ctx.drawImage(imgPlayer, -player.width / 2, -player.height, player.width, player.height);
-    ctx.restore();
-  }
-
-  if (imgEnemy.complete && imgEnemy.naturalWidth > 0) {
-    ctx.save();
-    ctx.translate(enemy.x, enemy.y);
-    ctx.rotate(enemy.angle);
-    ctx.scale(enemy.scaleX, enemy.scaleY);
-    ctx.drawImage(imgEnemy, -enemy.width / 2, -enemy.height, enemy.width, enemy.height);
-    ctx.restore();
-  }
-
-  particles.forEach(p => {
-    ctx.fillStyle = p.color;
-    ctx.globalAlpha = p.life;
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.globalAlpha = 1;
-  });
-
-  damageTexts.forEach(d => {
-    ctx.fillStyle = d.color;
-    ctx.font = "bold 20px sans-serif";
-    ctx.textAlign = "center";
-    ctx.shadowColor = "#000";
-    ctx.shadowBlur = 4;
-    ctx.globalAlpha = d.life;
-    ctx.fillText(d.text, d.x, d.y);
-    ctx.globalAlpha = 1;
-    ctx.shadowBlur = 0;
-  });
-}
-
-function loadAsset(img, src, label) {
-  img.onload = () => {
-    assetsReady++;
-    if (assetsReady === 3 && assetErrors.length === 0) {
-      document.getElementById("status-note").textContent = "";
-      announce("SIAP BERTARUNG!");
-      syncControls();
-    }
-  };
-  img.onerror = () => {
-    assetErrors.push(label);
-    document.getElementById("status-note").textContent = "Gagal memuat: " + assetErrors.join(", ");
-    announce("CEK FILE ASET");
-  };
-  img.src = src;
-}
-
-document.getElementById("btn-patuk").addEventListener("click", () => playerAttack("patuk"));
-document.getElementById("btn-lompat").addEventListener("click", () => playerAttack("lompat"));
-document.getElementById("btn-heal").addEventListener("click", playerHeal);
-document.getElementById("btn-reset").addEventListener("click", resetBattle);
-
-loadAsset(imgArena, arenaConfig.src, arenaConfig.src);
-loadAsset(imgPlayer, playerConfig.src, playerConfig.src);
-loadAsset(imgEnemy, enemyConfig.src, enemyConfig.src);
-
-updateHUD();
-syncControls();
-requestAnimationFrame(function gameLoop(time) {
-  updateEntities(time);
-  draw();
-  requestAnimationFrame(gameLoop);
-});
-// Di dalam createFighterState(cfg), tambahkan:
-// poses: cfg.poses || {},
-// poseImages: {},
-// dodgeChance: cfg.dodgeChance ?? 0.18,
-// flashTimer: 0
-
-function preloadFighterPoses(fighter, fallbackImg) {
-  const poseMap = fighter.poses || {};
-  Object.entries(poseMap).forEach(([mode, src]) => {
-    if (!src) return;
-    const img = new Image();
-    img.onload = () => {
-      fighter.poseImages[mode] = img;
-    };
-    img.onerror = () => {
-      // Biarkan fallback ke gambar utama / animasi prosedural
-    };
-    img.src = src;
-  });
-  fighter.poseImages.idle = fallbackImg;
-}
-function resolveHit(attacker, defender, baseDamage, isCritical, hitLabel) {
-  const dodged = Math.random() < defender.dodgeChance;
-
-  if (dodged) {
-    defender.state = "dodge";
-    defender.timer = 0;
-    spawnParticles(defender.x, defender.baseY - 10, 8, "#ffe082");
-    spawnDamageText("MENGHINDAR!", defender.x, defender.y - 85, "#81d4fa");
-    announce(`${defender.id} MENGHINDAR!`);
-    return;
-  }
-
-  defender.hp = Math.max(0, defender.hp - baseDamage);
-  defender.state = "hurt";
-  defender.timer = 0;
-  defender.flashTimer = 10;
-  updateHUD();
-
-  spawnParticles(defender.x, defender.y - 40, 15, defender.particleColor);
-  spawnDamageText(
-    isCritical ? `KRITIKAL! -${baseDamage}` : `-${baseDamage}`,
-    defender.x,
-    defender.y - 80,
-    isCritical ? "#ffd700" : "#ff3300"
-  );
-  if (hitLabel) announce(hitLabel);
-}
 function updateFighterMotion(fighter, time, dir, phaseOffset) {
   if (fighter.flashTimer > 0) fighter.flashTimer--;
 
@@ -504,11 +330,33 @@ function updateFighterMotion(fighter, time, dir, phaseOffset) {
     if (fighter.timer > 18) fighter.state = "idle";
   }
 }
+
+function updateEntities(time) {
+  updateFighterMotion(player, time, 1, 0);
+  updateFighterMotion(enemy, time, -1, 1);
+
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx;
+    p.y += p.vy;
+    p.vy += p.gravity;
+    p.life -= 0.025;
+    if (p.life <= 0) particles.splice(i, 1);
+  }
+
+  for (let i = damageTexts.length - 1; i >= 0; i--) {
+    const d = damageTexts[i];
+    d.y += d.vy;
+    d.life -= 0.02;
+    if (d.life <= 0) damageTexts.splice(i, 1);
+  }
+}
+
 function drawFighter(fighter, fallbackImg) {
-  const sprite =
-    (fighter.poseImages && fighter.poseImages[fighter.state]?.complete && fighter.poseImages[fighter.state]?.naturalWidth > 0)
-      ? fighter.poseImages[fighter.state]
-      : fallbackImg;
+  const poseImg = fighter.poseImages?.[fighter.state];
+  const sprite = (poseImg && poseImg.complete && poseImg.naturalWidth > 0)
+    ? poseImg
+    : fallbackImg;
 
   if (!sprite || !sprite.complete || sprite.naturalWidth === 0) return;
 
@@ -525,3 +373,86 @@ function drawFighter(fighter, fallbackImg) {
   }
   ctx.restore();
 }
+
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  if (imgArena.complete && imgArena.naturalWidth > 0) {
+    ctx.drawImage(imgArena, 0, 0, canvas.width, canvas.height);
+  } else {
+    ctx.fillStyle = "#3a2312";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  }
+
+  ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
+  ctx.beginPath();
+  ctx.ellipse(player.x, player.baseY - 5, 45, 12, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.ellipse(enemy.x, enemy.baseY - 5, 45, 12, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  drawFighter(player, imgPlayer);
+  drawFighter(enemy, imgEnemy);
+
+  particles.forEach(p => {
+    ctx.fillStyle = p.color;
+    ctx.globalAlpha = p.life;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  });
+
+  damageTexts.forEach(d => {
+    ctx.fillStyle = d.color;
+    ctx.font = "bold 20px sans-serif";
+    ctx.textAlign = "center";
+    ctx.shadowColor = "#000";
+    ctx.shadowBlur = 4;
+    ctx.globalAlpha = d.life;
+    ctx.fillText(d.text, d.x, d.y);
+    ctx.globalAlpha = 1;
+    ctx.shadowBlur = 0;
+  });
+}
+
+function loadAsset(img, src, label, onLoaded) {
+  img.onload = () => {
+    assetsReady++;
+    if (onLoaded) onLoaded();
+    if (assetsReady === 3 && assetErrors.length === 0) {
+      document.getElementById("status-note").textContent = "";
+      announce("SIAP BERTARUNG!");
+      syncControls();
+    }
+  };
+  img.onerror = () => {
+    assetErrors.push(label);
+    document.getElementById("status-note").textContent = "Gagal memuat: " + assetErrors.join(", ");
+    announce("CEK FILE ASET");
+  };
+  img.src = src;
+}
+
+document.getElementById("btn-patuk").addEventListener("click", () => playerAttack("patuk"));
+document.getElementById("btn-lompat").addEventListener("click", () => playerAttack("lompat"));
+document.getElementById("btn-heal").addEventListener("click", playerHeal);
+document.getElementById("btn-reset").addEventListener("click", resetBattle);
+
+loadAsset(imgArena, arenaConfig.src, arenaConfig.src);
+loadAsset(imgPlayer, playerConfig.src, playerConfig.src, () => {
+  preloadFighterPoses(player, imgPlayer);
+});
+loadAsset(imgEnemy, enemyConfig.src, enemyConfig.src, () => {
+  preloadFighterPoses(enemy, imgEnemy);
+});
+
+updateHUD();
+syncControls();
+requestAnimationFrame(function gameLoop(time) {
+  updateEntities(time);
+  draw();
+  requestAnimationFrame(gameLoop);
+});
