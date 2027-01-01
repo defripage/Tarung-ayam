@@ -24,6 +24,7 @@ const imgPlayer = new Image();
 const imgEnemy = new Image();
 
 function createFighterState(cfg) {
+  const s = cfg.stats || {};
   return {
     id: cfg.label,
     baseX: cfg.baseX,
@@ -38,14 +39,17 @@ function createFighterState(cfg) {
     poses: cfg.poses || {},
     poseImages: {},
 
-    // Atribut dasar (bisa ditimpa dari assets.js)
-    atk: cfg.atk ?? 12,
+    // Atribut dasar
+    attackPower: s.attackPower ?? cfg.attackPower ?? cfg.atk ?? 12,
+    attackSpeed: s.attackSpeed ?? cfg.attackSpeed ?? 1.0,
+    critRate: s.critRate ?? cfg.critRate ?? cfg.critChance ?? 0.2,
+    blockRate: s.blockRate ?? cfg.blockRate ?? 0.15,
+
+    // Atribut pendukung auto-battle
     jumpPower: cfg.jumpPower ?? 1.35,
-    critChance: cfg.critChance ?? 0.25,
     dodgeChance: cfg.dodgeChance ?? 0.18,
     healChance: cfg.healChance ?? 0.28,
     healAmount: cfg.healAmount ?? 25,
-    attackInterval: cfg.attackInterval ?? 1450,
     healsLeft: cfg.healsLeft ?? 2,
 
     flashTimer: 0,
@@ -59,6 +63,12 @@ function createFighterState(cfg) {
 
 const player = createFighterState(playerConfig);
 const enemy = createFighterState(enemyConfig);
+
+function getTurnDelayMs(fighter, isJump) {
+  const speed = Math.max(0.4, Number(fighter.attackSpeed) || 1);
+  const baseMs = isJump ? 950 : 750;
+  return Math.round(baseMs / speed);
+}
 
 function preloadFighterPoses(fighter, fallbackImg) {
   const poseMap = fighter.poses || {};
@@ -194,9 +204,8 @@ function finishRound(winner) {
 }
 
 function resolveHit(attacker, defender, baseDamage, isCritical, hitLabel) {
-  const dodged = Math.random() < defender.dodgeChance;
-
-  if (dodged) {
+  const roll = Math.random();
+  if (roll < defender.dodgeChance) {
     defender.state = "dodge";
     defender.timer = 0;
     spawnParticles(defender.x, defender.baseY - 10, 8, "#ffe082");
@@ -205,18 +214,29 @@ function resolveHit(attacker, defender, baseDamage, isCritical, hitLabel) {
     return false;
   }
 
-  defender.hp = Math.max(0, defender.hp - baseDamage);
-  defender.state = "hurt";
+  let finalDamage = baseDamage;
+  let blocked = false;
+  if (Math.random() < defender.blockRate) {
+    blocked = true;
+    finalDamage = Math.max(1, Math.round(baseDamage * 0.35));
+  }
+
+  defender.hp = Math.max(0, defender.hp - finalDamage);
+  defender.state = blocked ? "dodge" : "hurt";
   defender.timer = 0;
-  defender.flashTimer = 10;
+  defender.flashTimer = blocked ? 4 : 10;
   updateHUD();
 
-  spawnParticles(defender.x, defender.y - 40, 15, defender.particleColor);
+  spawnParticles(defender.x, defender.y - 40, blocked ? 9 : 15, blocked ? "#90caf9" : defender.particleColor);
   spawnDamageText(
-    isCritical ? `KRITIKAL! -${baseDamage}` : `-${baseDamage}`,
+    blocked
+      ? `DITAHAN! -${finalDamage}`
+      : isCritical
+        ? `KRITIKAL! -${finalDamage}`
+        : `-${finalDamage}`,
     defender.x,
     defender.y - 80,
-    isCritical ? "#ffd700" : "#ff3300"
+    blocked ? "#90caf9" : isCritical ? "#ffd700" : "#ff3300"
   );
   if (hitLabel) announce(hitLabel);
   return true;
@@ -237,16 +257,12 @@ function performAttack(attacker, defender, type, onDone) {
   attacker.state = isJump ? "jump" : "attack";
   attacker.timer = 0;
 
-  const variance = 0.8 + Math.random() * 0.4;
-  let damage = Math.round(attacker.atk * variance * (isJump ? attacker.jumpPower : 1));
-  const isCritical = Math.random() < attacker.critChance;
+  const variance = 0.85 + Math.random() * 0.3;
+  let damage = Math.round(attacker.attackPower * variance * (isJump ? attacker.jumpPower : 1));
+  const isCritical = Math.random() < attacker.critRate;
   if (isCritical) damage = Math.round(damage * 1.5);
 
-  announce(
-    isJump
-      ? `${attacker.id} TAJI LOMPAT!`
-      : `${attacker.id} MEMATUK!`
-  );
+  announce(isJump ? `${attacker.id} TAJI LOMPAT!` : `${attacker.id} MEMATUK!`);
 
   schedule(() => {
     if (roundOver) return;
@@ -259,7 +275,7 @@ function performAttack(attacker, defender, type, onDone) {
 
     schedule(() => {
       if (!roundOver && onDone) onDone();
-    }, isJump ? 950 : 750);
+    }, getTurnDelayMs(attacker, isJump));
   }, isJump ? 440 : 340);
 }
 
@@ -275,7 +291,7 @@ function takeAutoTurn(actor, target, nextTurnFn) {
     schedule(() => {
       autoBusy = false;
       if (battleStarted && !roundOver) nextTurnFn();
-    }, 900);
+    }, getTurnDelayMs(actor, false));
     return;
   }
 
