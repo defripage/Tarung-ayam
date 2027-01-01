@@ -302,7 +302,7 @@ function updateHUD() {
   document.getElementById("score-enemy").textContent = `Kalah: ${scores.loss}`;
 
   const healInfo = document.getElementById("heal-info");
-  if (healInfo) healInfo.textContent = `Rawat: ${player.healsLeft}x`;
+  if (healInfo) healInfo.textContent = `Rawat: ${player.healsLeft}x | ${enemy.healsLeft}x`;
 }
 
 function spawnParticles(x, y, count, color) {
@@ -400,7 +400,7 @@ function startAerialClash() {
   player.clashTargetX = player.clashImpactX;
   enemy.clashTargetX = enemy.clashImpactX;
   player.clashLift = pJump ? 145 : 95;
-  enemy.clashLift = eJump ? 137 : 89;
+  enemy.clashLift = eJump ? 145 : 95;
   player.clashRebound = 0;
   enemy.clashRebound = 0;
 
@@ -414,6 +414,10 @@ function startAerialClash() {
 
     const pBounceDir = player.baseX <= enemy.baseX ? -1 : 1;
     const eBounceDir = enemy.baseX <= player.baseX ? -1 : 1;
+
+    // Sisa HP sebelum dibulatkan ke 0, untuk menentukan pemenang saat KO bersamaan
+    const pLeft = player.hp - eRes.damage;
+    const eLeft = enemy.hp - pRes.damage;
 
     if (!pRes.dodged) {
       enemy.hp = Math.max(0, enemy.hp - pRes.damage);
@@ -447,7 +451,8 @@ function startAerialClash() {
     updateHUD();
 
     if (player.hp <= 0 && enemy.hp <= 0) {
-      finishRound(player.hp >= enemy.hp ? "player" : "enemy");
+      const playerWins = pLeft === eLeft ? Math.random() < 0.5 : pLeft > eLeft;
+      finishRound(playerWins ? "player" : "enemy");
       return;
     }
     if (enemy.hp <= 0) {
@@ -459,11 +464,14 @@ function startAerialClash() {
       return;
     }
 
+    const healed = [];
     [player, enemy].forEach((f) => {
       if (f.hp > 0 && f.hp <= f.maxHp * 0.4 && f.healsLeft > 0 && Math.random() < f.healChance) {
         performHeal(f);
+        healed.push(f.id);
       }
     });
+    if (healed.length === 2) announce("KEDUANYA MERAWAT DIRI!");
 
     const avgSpeed = Math.max(0.6, (player.attackSpeed + enemy.attackSpeed) / 2);
     const nextDelay = Math.round(980 / avgSpeed);
@@ -477,6 +485,10 @@ function startAerialClash() {
 
 function startAutoBattle() {
   if (battleStarted || roundOver) return;
+  if (!player.ready || !enemy.ready) {
+    announce("MEMUAT ASET...");
+    return;
+  }
   battleStarted = true;
   autoBusy = false;
   syncControls();
@@ -635,6 +647,9 @@ function updateEntities(time) {
   }
 }
 
+const tintCanvas = document.createElement("canvas");
+const tintCtx = tintCanvas.getContext("2d");
+
 function drawFighter(fighter) {
   const sprite = getPoseImage(fighter);
   if (!sprite || !sprite.complete || sprite.naturalWidth === 0) return;
@@ -650,8 +665,13 @@ function drawFighter(fighter) {
 
   if (fighter.flashTimer > 0) {
     ctx.globalAlpha = Math.min(0.45, fighter.flashTimer * 0.045);
-    ctx.fillStyle = "#ff5252";
-    ctx.fillRect(-fighter.width / 2, -fighter.height, fighter.width, fighter.height);
+    tintCanvas.width = fighter.width;
+    tintCanvas.height = fighter.height;
+    tintCtx.drawImage(sprite, 0, 0, fighter.width, fighter.height);
+    tintCtx.globalCompositeOperation = "source-in";
+    tintCtx.fillStyle = "#ff5252";
+    tintCtx.fillRect(0, 0, fighter.width, fighter.height);
+    ctx.drawImage(tintCanvas, -fighter.width / 2, -fighter.height);
   }
   ctx.restore();
 }
@@ -722,8 +742,17 @@ document.getElementById("btn-reset")?.addEventListener("click", resetBattle);
 populateFighterSelectors();
 updateHUD();
 syncControls();
+const STEP = 1000 / 60;
+let lastTime = null;
+let accumulator = 0;
+
 requestAnimationFrame(function gameLoop(time) {
-  updateEntities(time);
+  accumulator += lastTime === null ? STEP : Math.min(100, time - lastTime);
+  lastTime = time;
+  while (accumulator >= STEP) {
+    updateEntities(time);
+    accumulator -= STEP;
+  }
   draw();
   requestAnimationFrame(gameLoop);
 });
