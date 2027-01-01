@@ -9,6 +9,12 @@ window.GAME_ASSETS = {
     jago_merah: {
       label: "🐓 Jago Merah",
       src: "./ayam-pemain.png",
+      poses: {
+        idle: "./ayam-pemain.png",
+        attack: "./ayam-pemain-attack.png",
+        dodge: "./ayam-pemain-dodge.png",
+        hurt: "./ayam-pemain-hurt.png"
+      },
       maxHp: 100,
       width: 150,
       height: 150,
@@ -19,6 +25,12 @@ window.GAME_ASSETS = {
     jago_hitam: {
       label: "🐓 Jago Hitam",
       src: "./ayam-lawan.png",
+      poses: {
+        idle: "./ayam-lawan.png",
+        attack: "./ayam-lawan-attack.png",
+        dodge: "./ayam-lawan-dodge.png",
+        hurt: "./ayam-lawan-hurt.png"
+      },
       maxHp: 100,
       width: 160,
       height: 160,
