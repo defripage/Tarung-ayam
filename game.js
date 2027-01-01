@@ -61,10 +61,28 @@ function preloadFighterPoses(fighter, fallbackImg) {
       fighter.poseImages[mode] = img;
     };
     img.onerror = () => {
-      // Fallback otomatis ke gambar utama / animasi prosedural
+      const note = document.getElementById("status-note");
+      if (note && !note.textContent) {
+        note.textContent = `Pose cadangan dipakai untuk ${fighter.id} (${mode})`;
+      }
     };
     img.src = src;
   });
+}
+
+function getPoseImage(fighter, fallbackImg) {
+  const stateOrder =
+    fighter.state === "jump"
+      ? ["jump", "attack", "idle", "ready"]
+      : fighter.state === "idle"
+        ? ["idle", "ready"]
+        : [fighter.state, "idle", "ready"];
+
+  for (const key of stateOrder) {
+    const img = fighter.poseImages?.[key];
+    if (img && img.complete && img.naturalWidth > 0) return img;
+  }
+  return fallbackImg;
 }
 
 function loadScores() {
@@ -191,7 +209,7 @@ function playerAttack(type) {
   isTurn = false;
   syncControls();
 
-  player.state = "attack";
+  player.state = type === "lompat" ? "jump" : "attack";
   player.timer = 0;
 
   let damage = type === "patuk"
@@ -238,10 +256,10 @@ function playerHeal() {
 function enemyTurn() {
   if (roundOver || enemy.hp <= 0) return;
 
-  enemy.state = "attack";
+  const isSpecial = Math.random() < 0.4;
+  enemy.state = isSpecial ? "jump" : "attack";
   enemy.timer = 0;
 
-  const isSpecial = Math.random() < 0.4;
   const damage = isSpecial
     ? Math.floor(Math.random() * 16) + 12
     : Math.floor(Math.random() * 10) + 6;
@@ -309,6 +327,25 @@ function updateFighterMotion(fighter, time, dir, phaseOffset) {
     } else {
       fighter.state = "idle";
     }
+  } else if (fighter.state === "jump") {
+    fighter.timer++;
+    if (fighter.timer < 18) {
+      const t = fighter.timer / 18;
+      fighter.x = fighter.baseX + dir * t * 145;
+      fighter.y = fighter.baseY - Math.sin(t * Math.PI) * 115;
+      fighter.angle = dir * 0.26;
+      fighter.scaleX = 1.14;
+      fighter.scaleY = 1.04;
+    } else if (fighter.timer < 34) {
+      const back = (fighter.timer - 18) / 16;
+      fighter.x = fighter.baseX + dir * 145 * (1 - back);
+      fighter.y = fighter.baseY;
+      fighter.angle = 0;
+      fighter.scaleX = 1;
+      fighter.scaleY = 1;
+    } else {
+      fighter.state = "idle";
+    }
   } else if (fighter.state === "dodge") {
     fighter.timer++;
     const t = Math.min(1, fighter.timer / 22);
@@ -353,11 +390,7 @@ function updateEntities(time) {
 }
 
 function drawFighter(fighter, fallbackImg) {
-  const poseImg = fighter.poseImages?.[fighter.state];
-  const sprite = (poseImg && poseImg.complete && poseImg.naturalWidth > 0)
-    ? poseImg
-    : fallbackImg;
-
+  const sprite = getPoseImage(fighter, fallbackImg);
   if (!sprite || !sprite.complete || sprite.naturalWidth === 0) return;
 
   ctx.save();
