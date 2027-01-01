@@ -8,7 +8,7 @@ window.GAME_ASSETS = {
   fighters: {
     jago_merah: {
       label: "🐓 Jago Merah",
-      src: "./ayam-pemain.png",
+      src: "./merahidle.png",
       maxHp: 110,
       width: 150,
       height: 150,
@@ -30,15 +30,15 @@ window.GAME_ASSETS = {
         idle: "./merahidle.png",
         ready: "./meeahready.png",
         attack: "./merahattack.png",
-        jump: "./mershattack.png",
+        jump: "./merahattack.png",
         block: "./merahattack.png",
         dodge: "./merahdodge.png",
         hurt: "./merahhurt.png"
       }
     },
-    jago_hitam: {
-      label: "🐓 Jago Hitam",
-      src: "./ayam-lawan.png",
+    jago_putih: {
+      label: "🐓 Jago Putih",
+      src: "./putihidle.png",
       maxHp: 110,
       width: 160,
       height: 160,
@@ -57,14 +57,74 @@ window.GAME_ASSETS = {
       healAmount: 25,
       healsLeft: 2,
       poses: {
-        idle: "./ayam-lawan-ready.png",
-        ready: "./ayam-lawan-ready.png",
-        attack: "./ayam-lawan-attack.png",
-        block: "./ayam-lawan-attack.png",
-        jump: "./ayam-lawan-attack.png",
-        dodge: "./ayam-lawan-dodge.png",
-        hurt: "./ayam-lawan-hurt.png"
+        idle: "./putihidle.png",
+        ready: "./putihready.png",
+        attack: "./putihattack.png",
+        block: "./putihattack.png",
+        jump: "./putihattack.png",
+        dodge: "./putihdodge.png",
+        hurt: "./putihhurt.png"
       }
-    }
+    }, 
+    
+    jago_hitam: {
+      label: "🐓 Jago Hitam Putih",
+      src: "./hitamputihidle.png",
+      maxHp: 110,
+      width: 160,
+      height: 160,
+      particleColor: "#222222",
+      baseX: 390,
+      baseY: 660,
+      stats: {
+        attackPower: 13,
+        attackSpeed: 1.2,
+        critRate: 0.2,
+        blockRate: 0.22
+      },
+      dodgeChance: 0.20,
+      jumpPower: 1.30,
+      healChance: 0.28,
+      healAmount: 25,
+      healsLeft: 2,
+      poses: {
+        idle: "./hitamputihidle.png",
+        ready: "./hitamputihready.png",
+        attack: "./hitamputihattack.png",
+        block: "./hitamputihattack.png",
+        jump: "./hitamputihattack.png",
+        dodge: "./hitamputihdodge.png",
+        hurt: "./hitamputihhurt.png"
+  }
+    }, 
+
+    jago_botak: {
+      label: "🐓 Jago Hitam",
+      src: "./botakidle.png",
+      maxHp: 110,
+      width: 160,
+      height: 160,
+      particleColor: "#222222",
+      baseX: 390,
+      baseY: 660,
+      stats: {
+        attackPower: 13,
+        attackSpeed: 1.2,
+        critRate: 0.2,
+        blockRate: 0.22
+      },
+      dodgeChance: 0.20,
+      jumpPower: 1.30,
+      healChance: 0.28,
+      healAmount: 25,
+      healsLeft: 2,
+      poses: {
+        idle: "./botakhidle.png",
+        ready: "./botakready.png",
+        attack: "./botakattack.png",
+        block: "./botakattack.png",
+        jump: "./botakattack.png",
+        dodge: "./botakdodge.png",
+        hurt: "./botakhhurt.png"
   }
 };
