@@ -165,7 +165,7 @@ function getPoseImage(fighter) {
       : fighter.state === "block"
         ? ["block", "attack", "idle", "ready"]
         : fighter.state === "idle"
-          ? ["idle", "ready"]
+          ? (battleStarted ? ["ready", "idle"] : ["idle", "ready"])
           : [fighter.state, "idle", "ready"];
 
   for (const key of stateOrder) {
@@ -328,6 +328,11 @@ function finishRound(winner) {
   battleStarted = false;
   autoBusy = false;
   clearScheduled();
+
+  const won = winner === "player" ? player : enemy;
+  const lost = winner === "player" ? enemy : player;
+  won.state = "win";
+  lost.state = "lose";
 
   if (winner === "player") {
     scores.win++;
@@ -516,7 +521,14 @@ function updateFighterMotion(fighter, opponent, phaseOffset, time) {
   const clampImpact = (val) => (isLeft ? Math.min(val, impactX) : Math.max(val, impactX));
   const lift = fighter.clashLift ?? 110;
 
-  if (fighter.state === "idle") {
+  if (fighter.state === "win" || fighter.state === "lose") {
+    // turun ke tanah dan diam di posisi awal
+    fighter.x += (fighter.baseX - fighter.x) * 0.15;
+    fighter.y += (fighter.baseY - fighter.y) * 0.2;
+    fighter.angle += (0 - fighter.angle) * 0.25;
+    fighter.scaleX = 1;
+    fighter.scaleY = 1;
+  } else if (fighter.state === "idle") {
     fighter.clashRebound *= 0.8;
     const breathe = Math.sin(time * 0.006 + phaseOffset);
     fighter.scaleY = 1 + breathe * 0.03;
