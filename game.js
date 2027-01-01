@@ -33,6 +33,8 @@ function createFighterState(cfg, initialFacing) {
     baseY: cfg.baseY,
     x: cfg.baseX,
     y: cfg.baseY,
+    clashTargetX: null,
+    clashLift: null,
     width: cfg.width,
     height: cfg.height,
     hp: cfg.maxHp,
@@ -213,56 +215,6 @@ function swapFighterPositions(a, b) {
   b.baseX = tempBaseX;
 }
 
-function resolveHit(attacker, defender, baseDamage, isCritical, hitLabel) {
-  const roll = Math.random();
-  if (roll < defender.dodgeChance) {
-    // Bertukar posisi: penyerang terbang di atas, yang menghindar menyelinap lewat bawah
-    swapFighterPositions(attacker, defender);
-    defender.state = "dodge";
-    defender.timer = 0;
-
-    const midX = (attacker.x + defender.x) / 2;
-    spawnParticles(midX, defender.baseY + 8, 12, "#d7ccc8");
-    spawnDamageText("SLIP & TUKAR!", defender.x, defender.y - 85, "#81d4fa");
-    announce(`${defender.id} MENYELINAP & TUKAR POSISI!`);
-    return false;
-  }
-
-  let finalDamage = baseDamage;
-  let blocked = false;
-  if (Math.random() < defender.blockRate) {
-    blocked = true;
-    finalDamage = Math.max(1, Math.round(baseDamage * 0.35));
-    // Kedua ayam saling menghantam di udara memakai pose block (attack)
-    defender.state = "block";
-    defender.timer = 0;
-    defender.flashTimer = 4;
-  } else {
-    defender.state = "hurt";
-    defender.timer = 0;
-    defender.flashTimer = 10;
-  }
-
-  defender.hp = Math.max(0, defender.hp - finalDamage);
-  updateHUD();
-
-  const clashX = (attacker.x + defender.x) / 2;
-  const clashY = Math.min(attacker.y, defender.y) - 55;
-  spawnParticles(clashX, clashY, blocked ? 14 : 15, blocked ? "#ffe082" : defender.particleColor);
-  spawnDamageText(
-    blocked
-      ? `ADU SAYAP! -${finalDamage}`
-      : isCritical
-        ? `KRITIKAL! -${finalDamage}`
-        : `-${finalDamage}`,
-    defender.x,
-    defender.y - 80,
-    blocked ? "#90caf9" : isCritical ? "#ffd700" : "#ff3300"
-  );
-  if (hitLabel) announce(hitLabel);
-  return true;
-}
-
 function performHeal(fighter) {
   fighter.healsLeft--;
   fighter.hp = Math.min(fighter.maxHp, fighter.hp + fighter.healAmount);
@@ -313,7 +265,6 @@ function startAerialClash() {
   player.timer = 0;
   enemy.timer = 0;
 
-  // Targetkan kedua ayam ke titik bentrok udara di tengah arena
   player.clashTargetX = midX - 28;
   enemy.clashTargetX = midX + 28;
   player.clashLift = pJump ? 155 : 105;
@@ -330,7 +281,8 @@ function startAerialClash() {
     if (!pRes.dodged) {
       enemy.hp = Math.max(0, enemy.hp - pRes.damage);
       enemy.flashTimer = pRes.blocked ? 4 : 10;
-      if (pRes.blocked) enemy.state = "block";
+      enemy.state = pRes.blocked ? "block" : "hurt";
+      enemy.timer = 0;
       spawnDamageText(
         pRes.blocked ? `TANGKIS! -${pRes.damage}` : pRes.isCritical ? `KRIT! -${pRes.damage}` : `-${pRes.damage}`,
         enemy.x,
@@ -342,7 +294,8 @@ function startAerialClash() {
     if (!eRes.dodged) {
       player.hp = Math.max(0, player.hp - eRes.damage);
       player.flashTimer = eRes.blocked ? 4 : 10;
-      if (eRes.blocked) player.state = "block";
+      player.state = eRes.blocked ? "block" : "hurt";
+      player.timer = 0;
       spawnDamageText(
         eRes.blocked ? `TANGKIS! -${eRes.damage}` : eRes.isCritical ? `KRIT! -${eRes.damage}` : `-${eRes.damage}`,
         player.x,
@@ -367,7 +320,6 @@ function startAerialClash() {
       return;
     }
 
-    // Cek heal otomatis setelah bentrok jika HP kritis
     [player, enemy].forEach((f) => {
       if (f.hp > 0 && f.hp <= f.maxHp * 0.4 && f.healsLeft > 0 && Math.random() < f.healChance) {
         performHeal(f);
@@ -396,11 +348,6 @@ function startAutoBattle() {
   }, 350);
 }
 
-  schedule(() => {
-    if (battleStarted && !roundOver) stepPlayerAuto();
-  }, 450);
-}
-
 function resetBattle() {
   clearScheduled();
   const savedPlayerPoses = player.poseImages;
@@ -425,9 +372,13 @@ function resetBattle() {
 function updateFighterMotion(fighter, opponent, phaseOffset, time) {
   if (fighter.flashTimer > 0) fighter.flashTimer--;
 
-  // Arah hadap selalu mengarah ke lawan (selaras dengan posisi setelah tukar tempat)
-  fighter.facing = opponent.baseX >= fighter.baseX ? 1 : -1;
+  fighter.facing = opponent.baseX > fighter.baseX ? 1 : -1;
   const dir = fighter.facing;
+  const defaultReach = dir * 165;
+  const reach = (fighter.clashTargetX != null)
+    ? (fighter.clashTargetX - fighter.baseX)
+    : defaultReach;
+  const lift = fighter.clashLift ?? 110;
 
   if (fighter.state === "idle") {
     const breathe = Math.sin(time * 0.006 + phaseOffset);
@@ -441,22 +392,22 @@ function updateFighterMotion(fighter, opponent, phaseOffset, time) {
     if (fighter.timer < 10) {
       const t = fighter.timer / 10;
       const ease = 1 - Math.pow(1 - t, 3);
-      fighter.x = fighter.baseX + dir * ease * 165;
-      fighter.y = fighter.baseY - Math.sin(t * Math.PI) * 76;
+      fighter.x = fighter.baseX + reach * ease;
+      fighter.y = fighter.baseY - Math.sin(t * Math.PI) * (lift * 0.65);
       fighter.angle = dir * 0.24 * ease;
       fighter.scaleX = 1.12;
       fighter.scaleY = 0.94;
     } else if (fighter.timer < 20) {
-      fighter.x = fighter.baseX + dir * 165;
-      fighter.y = fighter.baseY - 48;
+      fighter.x = fighter.baseX + reach;
+      fighter.y = fighter.baseY - lift * 0.45;
       fighter.angle = dir * 0.26;
       fighter.scaleX = 1.16;
       fighter.scaleY = 0.94;
     } else if (fighter.timer < 36) {
       const back = (fighter.timer - 20) / 16;
       const easeBack = 1 - Math.pow(1 - back, 2);
-      fighter.x = fighter.baseX + dir * 165 * (1 - easeBack);
-      fighter.y = fighter.baseY - 48 * (1 - easeBack);
+      fighter.x = fighter.baseX + reach * (1 - easeBack);
+      fighter.y = fighter.baseY - lift * 0.45 * (1 - easeBack);
       fighter.angle = dir * 0.26 * (1 - easeBack);
       fighter.scaleX = 1 + 0.16 * (1 - easeBack);
       fighter.scaleY = 1 - 0.06 * (1 - easeBack);
@@ -478,22 +429,22 @@ function updateFighterMotion(fighter, opponent, phaseOffset, time) {
     } else if (fighter.timer < 18) {
       const t = (fighter.timer - 5) / 13;
       const ease = 1 - Math.pow(1 - t, 2.2);
-      fighter.x = fighter.baseX - dir * 14 + dir * ease * 215;
-      fighter.y = fighter.baseY + 8 - Math.sin(t * Math.PI * 0.88) * 185;
+      fighter.x = fighter.baseX - dir * 14 + (reach + dir * 14) * ease;
+      fighter.y = fighter.baseY + 8 - Math.sin(t * Math.PI * 0.88) * lift;
       fighter.angle = dir * 0.42 * ease;
       fighter.scaleX = 1.22;
       fighter.scaleY = 1.08;
     } else if (fighter.timer < 28) {
-      fighter.x = fighter.baseX + dir * 201;
-      fighter.y = fighter.baseY - 118;
+      fighter.x = fighter.baseX + reach;
+      fighter.y = fighter.baseY - lift * 0.72;
       fighter.angle = dir * 0.44;
       fighter.scaleX = 1.26;
       fighter.scaleY = 1.1;
     } else if (fighter.timer < 44) {
       const back = (fighter.timer - 28) / 16;
       const easeBack = back * back;
-      fighter.x = fighter.baseX + dir * 201 * (1 - easeBack);
-      fighter.y = fighter.baseY - 118 * (1 - easeBack);
+      fighter.x = fighter.baseX + reach * (1 - easeBack);
+      fighter.y = fighter.baseY - lift * 0.72 * (1 - easeBack);
       fighter.angle = dir * 0.44 * (1 - easeBack);
       fighter.scaleX = 1 + 0.26 * (1 - easeBack);
       fighter.scaleY = 1 + 0.1 * (1 - easeBack);
@@ -501,18 +452,16 @@ function updateFighterMotion(fighter, opponent, phaseOffset, time) {
       fighter.state = "idle";
     }
   } else if (fighter.state === "block") {
-    // Terbang menyongsong ke titik benturan udara melawan penyerang
     fighter.timer++;
     const t = Math.min(1, fighter.timer / 12);
     const arc = Math.sin(t * Math.PI);
-    fighter.x = fighter.baseX + dir * arc * 68;
+    fighter.x = fighter.baseX + reach * 0.45 * arc;
     fighter.y = fighter.baseY - arc * 56;
     fighter.angle = dir * 0.2 * arc;
     fighter.scaleX = 1.1 + arc * 0.08;
     fighter.scaleY = 0.96;
     if (fighter.timer >= 24) fighter.state = "idle";
   } else if (fighter.state === "dodge") {
-    // Menyelinap lewat bawah sambil meluncur ke posisi baru (hasil tukar baseX)
     fighter.timer++;
     const t = Math.min(1, fighter.timer / 26);
     const ease = 1 - Math.pow(1 - t, 2);
@@ -560,7 +509,6 @@ function drawFighter(fighter, fallbackImg) {
   const sprite = getPoseImage(fighter, fallbackImg);
   if (!sprite || !sprite.complete || sprite.naturalWidth === 0) return;
 
-  // Flip horizontal jika arah hadap berbalik dari orientasi asli sprite
   const flip = fighter.facing !== fighter.initialFacing ? -1 : 1;
 
   ctx.save();
