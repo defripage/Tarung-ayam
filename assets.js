@@ -47,15 +47,15 @@ window.GAME_ASSETS = {
       baseY: 660,
       stats: {
         attackPower: 13,
-        attackSpeed: 1.2,
+        attackSpeed: 1.5,
         critRate: 0.2,
         blockRate: 0.22
       },
       dodgeChance: 0.20,
-      jumpPower: 1.30,
+      jumpPower: 1.50,
       healChance: 0.28,
       healAmount: 25,
-      healsLeft: 2,
+      healsLeft: 3,
       poses: {
         idle: "./putihidle.png",
         ready: "./putihready.png",
@@ -109,15 +109,15 @@ window.GAME_ASSETS = {
       baseY: 660,
       stats: {
         attackPower: 13,
-        attackSpeed: 1.2,
-        critRate: 0.2,
+        attackSpeed: 0.9,
+        critRate: 0.1,
         blockRate: 0.22
       },
-      dodgeChance: 0.20,
+      dodgeChance: 0.16,
       jumpPower: 1.30,
-      healChance: 0.28,
-      healAmount: 25,
-      healsLeft: 2,
+      healChance: 0.38,
+      healAmount: 30,
+      healsLeft: 3,
       poses: {
         idle: "./botakhidle.png",
         ready: "./botakready.png",
@@ -126,5 +126,7 @@ window.GAME_ASSETS = {
         jump: "./botakattack.png",
         dodge: "./botakdodge.png",
         hurt: "./botakhhurt.png"
+  }
+    }
   }
 };
