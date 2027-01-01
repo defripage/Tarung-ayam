@@ -51,13 +51,13 @@ window.GAME_ASSETS = {
         attackPower: 13,
         attackSpeed: 1.5,
         critRate: 0.2,
-        blockRate: 0.22
+        blockRate: 0.15
       },
       dodgeChance: 0.20,
       jumpPower: 1.50,
-      healChance: 0.28,
+      healChance: 0.20,
       healAmount: 25,
-      healsLeft: 3,
+      healsLeft: 1,
       poses: {
         idle: "./putihidle.png",
         ready: "./putihready.png",
@@ -101,7 +101,7 @@ window.GAME_ASSETS = {
     jago_botak: {
       label: "🐓 Jago Botak",
       src: "./botakready.png",
-      maxHp: 110,
+      maxHp: 130,
       width: 160,
       height: 160,
       footOffsetY: 0,
@@ -111,12 +111,12 @@ window.GAME_ASSETS = {
         attackPower: 13,
         attackSpeed: 0.9,
         critRate: 0.1,
-        blockRate: 0.22
+        blockRate: 0.30
       },
       dodgeChance: 0.16,
       jumpPower: 1.30,
       healChance: 0.38,
-      healAmount: 30,
+      healAmount: 35,
       healsLeft: 3,
       poses: {
         idle: "./botakidle.png",
