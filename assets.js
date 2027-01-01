@@ -13,21 +13,21 @@ window.GAME_ASSETS = {
     jago_merah: {
       label: "🐓 Jago Merah",
       src: "./merahidle.png",
-      maxHp: 110,
+      maxHp: 105,
       width: 150,
       height: 150,
       footOffsetY: 0,
       particleColor: "#a13110",
       stats: {
-        attackPower: 15,
+        attackPower: 16.5,
         attackSpeed: 1.0,
         critRate: 0.25,
-        blockRate: 0.15
+        blockRate: 0.1
       },
-      dodgeChance: 0.18,
-      jumpPower: 1.30,
+      dodgeChance: 0.14,
+      jumpPower: 1.3,
       healChance: 0.28,
-      healAmount: 25,
+      healAmount: 20,
       healsLeft: 2,
       poses: {
         idle: "./merahidle.png",
@@ -42,22 +42,22 @@ window.GAME_ASSETS = {
     jago_putih: {
       label: "🐓 Jago Putih",
       src: "./putihmenang.png",
-      maxHp: 110,
+      maxHp: 96,
       width: 160,
       height: 160,
       footOffsetY: 0,
       particleColor: "#e0e0e0",
       stats: {
-        attackPower: 13,
+        attackPower: 12.5,
         attackSpeed: 1.5,
         critRate: 0.2,
         blockRate: 0.15
       },
-      dodgeChance: 0.20,
-      jumpPower: 1.50,
-      healChance: 0.20,
-      healAmount: 25,
-      healsLeft: 1,
+      dodgeChance: 0.22,
+      jumpPower: 1.3,
+      healChance: 0.28,
+      healAmount: 20,
+      healsLeft: 2,
       poses: {
         idle: "./putihidle.png",
         ready: "./putihready.png",
@@ -81,10 +81,10 @@ window.GAME_ASSETS = {
         attackPower: 13,
         attackSpeed: 1.2,
         critRate: 0.2,
-        blockRate: 0.22
+        blockRate: 0.18
       },
-      dodgeChance: 0.20,
-      jumpPower: 1.30,
+      dodgeChance: 0.18,
+      jumpPower: 1.3,
       healChance: 0.28,
       healAmount: 25,
       healsLeft: 2,
@@ -101,22 +101,22 @@ window.GAME_ASSETS = {
     jago_botak: {
       label: "🐓 Jago Botak",
       src: "./botakready.png",
-      maxHp: 130,
+      maxHp: 120,
       width: 160,
       height: 160,
       footOffsetY: 0,
       spriteFacing: -1, 
       particleColor: "#444444",
       stats: {
-        attackPower: 13,
+        attackPower: 12.5,
         attackSpeed: 0.9,
         critRate: 0.1,
-        blockRate: 0.30
+        blockRate: 0.28
       },
-      dodgeChance: 0.16,
-      jumpPower: 1.30,
-      healChance: 0.38,
-      healAmount: 35,
+      dodgeChance: 0.12,
+      jumpPower: 1.3,
+      healChance: 0.4,
+      healAmount: 28,
       healsLeft: 3,
       poses: {
         idle: "./botakidle.png",
