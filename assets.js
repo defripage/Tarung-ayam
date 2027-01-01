@@ -27,13 +27,13 @@ window.GAME_ASSETS = {
       healAmount: 25,
       healsLeft: 2,
       poses: {
-        idle: "./ayam-pemain-ready.png",
-        ready: "./ayam-pemain-ready.png",
-        attack: "./ayam-pemain-attack.png",
-        jump: "./ayam-pemain-attack.png",
-        block: "./ayam-pemain-attack.png",
-        dodge: "./ayam-pemain-dodge.png",
-        hurt: "./ayam-pemain-hurt.png"
+        idle: "./merahidle.png",
+        ready: "./meeahready.png",
+        attack: "./merahattack.png",
+        jump: "./mershattack.png",
+        block: "./merahattack.png",
+        dodge: "./merahdodge.png",
+        hurt: "./merahhurt.png"
       }
     },
     jago_hitam: {
