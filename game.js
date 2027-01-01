@@ -2,49 +2,76 @@ const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
 
 const SCORE_KEY = "tarung_ayam_score_v1";
-const catalog = window.GAME_ASSETS;
+const catalog = window.GAME_ASSETS || {};
+const fightersCatalog = catalog.fighters || {};
+const fighterKeys = Object.keys(fightersCatalog);
+
+const ARENA_SLOTS = {
+  left: { x: 150, y: 670, facing: 1 },
+  right: { x: 390, y: 660, facing: -1 }
+};
 
 let scores = loadScores();
 let battleStarted = false;
 let roundOver = false;
 let autoBusy = false;
 let assetErrors = [];
-let assetsReady = 0;
+let arenaReady = false;
+
+let playerKey = fighterKeys.includes("jago_merah") ? "jago_merah" : (fighterKeys[0] || "");
+let enemyKey = fighterKeys.includes("jago_hitam")
+  ? "jago_hitam"
+  : (fighterKeys.find((k) => k !== playerKey) || fighterKeys[0] || "");
 
 const timeouts = [];
 const particles = [];
 const damageTexts = [];
 
-const arenaConfig = catalog.arenas.saung_utama;
-const playerConfig = catalog.fighters.jago_merah;
-const enemyConfig = catalog.fighters.jago_hitam;
-
+const arenaConfig = catalog.arenas?.saung_utama || { src: "./arena.jpg" };
 const imgArena = new Image();
-const imgPlayer = new Image();
-const imgEnemy = new Image();
 
-function createFighterState(cfg, initialFacing) {
+function getFighterConfig(key) {
+  return fightersCatalog[key] || Object.values(fightersCatalog)[0] || {
+    label: "🐓 Fighter",
+    src: "",
+    maxHp: 110,
+    width: 150,
+    height: 150,
+    particleColor: "#a13110",
+    stats: {}
+  };
+}
+
+function createFighterState(cfg, slot) {
   const s = cfg.stats || {};
-  return {
-    id: cfg.label,
-    initialFacing,
-    facing: initialFacing,
-    baseX: cfg.baseX,
-    baseY: cfg.baseY,
-    x: cfg.baseX,
-    y: cfg.baseY,
+  const footOffsetY = Number(cfg.footOffsetY) || 0;
+  const baseX = slot.x;
+  const baseY = slot.y + footOffsetY;
+
+  const baseImg = new Image();
+  const state = {
+    id: cfg.label || "🐓 Fighter",
+    initialFacing: slot.facing,
+    facing: slot.facing,
+    slotSide: slot.facing === 1 ? "left" : "right",
+    baseX,
+    baseY,
+    x: baseX,
+    y: baseY,
     clashMidX: null,
     clashImpactX: null,
     clashTargetX: null,
     clashLift: null,
     clashRebound: 0,
-    width: cfg.width,
-    height: cfg.height,
-    hp: cfg.maxHp,
-    maxHp: cfg.maxHp,
-    particleColor: cfg.particleColor,
+    width: cfg.width || 150,
+    height: cfg.height || 150,
+    hp: cfg.maxHp || 110,
+    maxHp: cfg.maxHp || 110,
+    particleColor: cfg.particleColor || "#a13110",
     poses: cfg.poses || {},
-    poseImages: {},
+    baseImg,
+    poseImages: { idle: baseImg },
+    ready: false,
 
     // Atribut dasar
     attackPower: s.attackPower ?? cfg.attackPower ?? cfg.atk ?? 12,
@@ -66,21 +93,40 @@ function createFighterState(cfg, initialFacing) {
     state: "idle",
     timer: 0
   };
+
+  loadFighterAssets(state, cfg.src);
+  return state;
 }
 
-const player = createFighterState(playerConfig, 1);
-const enemy = createFighterState(enemyConfig, -1);
+function loadFighterAssets(fighter, fallbackSrc) {
+  const clearAssetError = (label) => {
+    assetErrors = assetErrors.filter((e) => e !== label);
+    refreshStatusNote();
+  };
 
-function getTurnDelayMs(fighter, isJump) {
-  const speed = Math.max(0.4, Number(fighter.attackSpeed) || 1);
-  const baseMs = isJump ? 950 : 750;
-  return Math.round(baseMs / speed);
-}
+  const addAssetError = (label) => {
+    if (!assetErrors.includes(label)) assetErrors.push(label);
+    refreshStatusNote();
+  };
 
-function preloadFighterPoses(fighter, fallbackImg) {
+  if (fallbackSrc) {
+    fighter.baseImg.onload = () => {
+      fighter.ready = true;
+      fighter.poseImages.idle = fighter.baseImg;
+      clearAssetError(fallbackSrc);
+      if (arenaReady && player.ready && enemy.ready && !battleStarted && !roundOver) {
+        announce("SIAP! TEKAN START!");
+      }
+    };
+    fighter.baseImg.onerror = () => {
+      addAssetError(fallbackSrc);
+    };
+    fighter.baseImg.src = fallbackSrc;
+  } else {
+    fighter.ready = true;
+  }
+
   const poseMap = fighter.poses || {};
-  fighter.poseImages.idle = fallbackImg;
-
   Object.entries(poseMap).forEach(([mode, src]) => {
     if (!src) return;
     const img = new Image();
@@ -97,7 +143,21 @@ function preloadFighterPoses(fighter, fallbackImg) {
   });
 }
 
-function getPoseImage(fighter, fallbackImg) {
+let player = createFighterState(getFighterConfig(playerKey), ARENA_SLOTS.left);
+let enemy = createFighterState(getFighterConfig(enemyKey), ARENA_SLOTS.right);
+
+function refreshStatusNote() {
+  const note = document.getElementById("status-note");
+  if (!note) return;
+  if (assetErrors.length > 0) {
+    note.textContent = "Gagal memuat: " + assetErrors.join(", ");
+    if (!battleStarted) announce("CEK FILE ASET");
+  } else if (note.textContent.startsWith("Gagal memuat:")) {
+    note.textContent = "";
+  }
+}
+
+function getPoseImage(fighter) {
   const stateOrder =
     fighter.state === "jump"
       ? ["jump", "attack", "idle", "ready"]
@@ -111,7 +171,7 @@ function getPoseImage(fighter, fallbackImg) {
     const img = fighter.poseImages?.[key];
     if (img && img.complete && img.naturalWidth > 0) return img;
   }
-  return fallbackImg;
+  return fighter.baseImg;
 }
 
 function loadScores() {
@@ -152,21 +212,87 @@ function syncControls() {
   const startWrap = document.getElementById("start-controls");
   const battleWrap = document.getElementById("battle-controls");
   const resetWrap = document.getElementById("reset-controls");
+  const selPlayer = document.getElementById("select-player");
+  const selEnemy = document.getElementById("select-enemy");
 
   if (battleWrap) battleWrap.style.display = "none";
   if (startWrap) startWrap.style.display = (!battleStarted && !roundOver) ? "flex" : "none";
   if (btnStart) btnStart.disabled = battleStarted || roundOver;
   if (resetWrap) resetWrap.style.display = roundOver ? "flex" : "none";
+
+  if (selPlayer) {
+    selPlayer.value = playerKey;
+    selPlayer.disabled = battleStarted;
+  }
+  if (selEnemy) {
+    selEnemy.value = enemyKey;
+    selEnemy.disabled = battleStarted;
+  }
+}
+
+function populateFighterSelectors() {
+  const selPlayer = document.getElementById("select-player");
+  const selEnemy = document.getElementById("select-enemy");
+  const selectors = [selPlayer, selEnemy].filter(Boolean);
+
+  selectors.forEach((sel) => {
+    sel.innerHTML = "";
+    fighterKeys.forEach((key) => {
+      const opt = document.createElement("option");
+      opt.value = key;
+      opt.textContent = fightersCatalog[key]?.label || key;
+      sel.appendChild(opt);
+    });
+  });
+
+  if (selPlayer) {
+    selPlayer.value = playerKey;
+    selPlayer.addEventListener("change", () => {
+      if (battleStarted) return;
+      playerKey = selPlayer.value;
+      rebuildFighters(false);
+    });
+  }
+
+  if (selEnemy) {
+    selEnemy.value = enemyKey;
+    selEnemy.addEventListener("change", () => {
+      if (battleStarted) return;
+      enemyKey = selEnemy.value;
+      rebuildFighters(false);
+    });
+  }
+}
+
+function rebuildFighters(keepAnnounce = false) {
+  clearScheduled();
+  particles.length = 0;
+  damageTexts.length = 0;
+  roundOver = false;
+  battleStarted = false;
+  autoBusy = false;
+
+  player = createFighterState(getFighterConfig(playerKey), ARENA_SLOTS.left);
+  enemy = createFighterState(getFighterConfig(enemyKey), ARENA_SLOTS.right);
+
+  updateHUD();
+  syncControls();
+  if (!keepAnnounce) {
+    announce(`${player.id} vs ${enemy.id} — TEKAN START!`);
+  }
 }
 
 function updateHUD() {
+  const pHpPct = player.maxHp ? (player.hp / player.maxHp) * 100 : 0;
+  const eHpPct = enemy.maxHp ? (enemy.hp / enemy.maxHp) * 100 : 0;
+
   document.getElementById("player-name").textContent = player.id;
   document.getElementById("enemy-name").textContent = enemy.id;
 
-  document.getElementById("player-hp").style.width = `${(player.hp / player.maxHp) * 100}%`;
+  document.getElementById("player-hp").style.width = `${pHpPct}%`;
   document.getElementById("player-hp-text").textContent = `${player.hp} / ${player.maxHp} HP`;
 
-  document.getElementById("enemy-hp").style.width = `${(enemy.hp / enemy.maxHp) * 100}%`;
+  document.getElementById("enemy-hp").style.width = `${eHpPct}%`;
   document.getElementById("enemy-hp-text").textContent = `${enemy.hp} / ${enemy.maxHp} HP`;
 
   document.getElementById("score-player").textContent = `Menang: ${scores.win}`;
@@ -202,10 +328,10 @@ function finishRound(winner) {
 
   if (winner === "player") {
     scores.win++;
-    announce("JAGO MERAH MENANG!");
+    announce(`${player.id} MENANG!`);
   } else {
     scores.loss++;
-    announce("JAGO HITAM MENANG!");
+    announce(`${enemy.id} MENANG!`);
   }
   saveScores();
   updateHUD();
@@ -283,7 +409,6 @@ function startAerialClash() {
     const pRes = resolveClashSide(player, enemy, pJump);
     const eRes = resolveClashSide(enemy, player, eJump);
 
-    // Dorongan pantulan menjauhi titik tabrakan
     const pBounceDir = player.baseX <= enemy.baseX ? -1 : 1;
     const eBounceDir = enemy.baseX <= player.baseX ? -1 : 1;
 
@@ -360,23 +485,7 @@ function startAutoBattle() {
 }
 
 function resetBattle() {
-  clearScheduled();
-  const savedPlayerPoses = player.poseImages;
-  const savedEnemyPoses = enemy.poseImages;
-
-  Object.assign(player, createFighterState(playerConfig, 1));
-  Object.assign(enemy, createFighterState(enemyConfig, -1));
-  player.poseImages = savedPlayerPoses;
-  enemy.poseImages = savedEnemyPoses;
-
-  particles.length = 0;
-  damageTexts.length = 0;
-  roundOver = false;
-  battleStarted = false;
-  autoBusy = false;
-
-  updateHUD();
-  syncControls();
+  rebuildFighters(false);
   announce("TEKAN START UNTUK BERADU!");
 }
 
@@ -523,8 +632,8 @@ function updateEntities(time) {
   }
 }
 
-function drawFighter(fighter, fallbackImg) {
-  const sprite = getPoseImage(fighter, fallbackImg);
+function drawFighter(fighter) {
+  const sprite = getPoseImage(fighter);
   if (!sprite || !sprite.complete || sprite.naturalWidth === 0) return;
 
   const flip = fighter.facing !== fighter.initialFacing ? -1 : 1;
@@ -562,22 +671,11 @@ function draw() {
   ctx.ellipse(enemy.x, enemy.baseY - 5, 45, 12, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Gambar ayam yang lebih tinggi (y lebih kecil) di atas agar overlap udara lebih wajar
-  const drawOrder =
-    player.y > enemy.y
-      ? [
-          [player, imgPlayer],
-          [enemy, imgEnemy]
-        ]
-      : [
-          [enemy, imgEnemy],
-          [player, imgPlayer]
-        ];
+  const drawOrder = player.y > enemy.y ? [player, enemy] : [enemy, player];
+  drawFighter(drawOrder[0]);
+  drawFighter(drawOrder[1]);
 
-  drawFighter(drawOrder[0][0], drawOrder[0][1]);
-  drawFighter(drawOrder[1][0], drawOrder[1][1]);
-
-  particles.forEach(p => {
+  particles.forEach((p) => {
     ctx.fillStyle = p.color;
     ctx.globalAlpha = p.life;
     ctx.beginPath();
@@ -586,7 +684,7 @@ function draw() {
     ctx.globalAlpha = 1;
   });
 
-  damageTexts.forEach(d => {
+  damageTexts.forEach((d) => {
     ctx.fillStyle = d.color;
     ctx.font = "bold 20px sans-serif";
     ctx.textAlign = "center";
@@ -599,35 +697,25 @@ function draw() {
   });
 }
 
-function loadAsset(img, src, label, onLoaded) {
-  img.onload = () => {
-    assetsReady++;
-    if (onLoaded) onLoaded();
-    if (assetsReady === 3 && assetErrors.length === 0) {
-      document.getElementById("status-note").textContent = "";
-      announce("SIAP! TEKAN START!");
-      syncControls();
-    }
-  };
-  img.onerror = () => {
-    assetErrors.push(label);
-    document.getElementById("status-note").textContent = "Gagal memuat: " + assetErrors.join(", ");
-    announce("CEK FILE ASET");
-  };
-  img.src = src;
-}
+imgArena.onload = () => {
+  arenaReady = true;
+  assetErrors = assetErrors.filter((e) => e !== arenaConfig.src);
+  refreshStatusNote();
+  if (player.ready && enemy.ready && !battleStarted && !roundOver) {
+    announce("SIAP! TEKAN START!");
+  }
+  syncControls();
+};
+imgArena.onerror = () => {
+  if (!assetErrors.includes(arenaConfig.src)) assetErrors.push(arenaConfig.src);
+  refreshStatusNote();
+};
+if (arenaConfig.src) imgArena.src = arenaConfig.src;
 
 document.getElementById("btn-start")?.addEventListener("click", startAutoBattle);
 document.getElementById("btn-reset")?.addEventListener("click", resetBattle);
 
-loadAsset(imgArena, arenaConfig.src, arenaConfig.src);
-loadAsset(imgPlayer, playerConfig.src, playerConfig.src, () => {
-  preloadFighterPoses(player, imgPlayer);
-});
-loadAsset(imgEnemy, enemyConfig.src, enemyConfig.src, () => {
-  preloadFighterPoses(enemy, imgEnemy);
-});
-
+populateFighterSelectors();
 updateHUD();
 syncControls();
 requestAnimationFrame(function gameLoop(time) {
