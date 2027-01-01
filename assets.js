@@ -2,7 +2,7 @@ window.GAME_ASSETS = {
   arenas: {
     saung_utama: {
       label: "Saung Utama",
-      src: "./ringtinju.jpg",
+      src: "./ringtinju.png",
       slots: {
         left: { x: 150, y: 670, facing: 1 },
         right: { x: 390, y: 660, facing: -1 }
