@@ -209,16 +209,17 @@ function playerAttack(type) {
   isTurn = false;
   syncControls();
 
-  player.state = type === "lompat" ? "jump" : "attack";
+  const isJump = type === "lompat";
+  player.state = isJump ? "jump" : "attack";
   player.timer = 0;
 
-  let damage = type === "patuk"
-    ? Math.floor(Math.random() * 12) + 8
-    : Math.floor(Math.random() * 18) + 12;
+  let damage = isJump
+    ? Math.floor(Math.random() * 18) + 12
+    : Math.floor(Math.random() * 12) + 8;
   const isCritical = Math.random() < 0.25;
   if (isCritical) damage = Math.floor(damage * 1.5);
 
-  announce(type === "patuk" ? "JAGO MERAH MEMATUK!" : "TAJI LOMPAT MENYERANG!");
+  announce(isJump ? "TAJI LOMPAT MENYERANG!" : "JAGO MERAH MEMATUK!");
 
   schedule(() => {
     resolveHit(player, enemy, damage, isCritical);
@@ -226,9 +227,9 @@ function playerAttack(type) {
     if (enemy.hp <= 0) {
       finishRound("player");
     } else {
-      schedule(enemyTurn, 1400);
+      schedule(enemyTurn, isJump ? 1550 : 1300);
     }
-  }, 500);
+  }, isJump ? 440 : 340);
 }
 
 function playerHeal() {
@@ -275,7 +276,7 @@ function enemyTurn() {
       announce("GILIRANMU!");
       syncControls();
     }
-  }, 500);
+  }, isSpecial ? 440 : 340);
 }
 
 function resetBattle() {
@@ -305,44 +306,62 @@ function updateFighterMotion(fighter, time, dir, phaseOffset) {
     const breathe = Math.sin(time * 0.006 + phaseOffset);
     fighter.scaleY = 1 + breathe * 0.03;
     fighter.scaleX = 1 - breathe * 0.015;
-    fighter.x += (fighter.baseX - fighter.x) * 0.2;
+    fighter.x += (fighter.baseX - fighter.x) * 0.22;
     fighter.y = fighter.baseY + breathe * 2;
     fighter.angle += (0 - fighter.angle) * 0.25;
   } else if (fighter.state === "attack") {
     fighter.timer++;
-    if (fighter.timer < 15) {
-      const t = fighter.timer / 15;
-      fighter.x = fighter.baseX + dir * t * 115;
-      fighter.y = fighter.baseY - Math.sin(t * Math.PI) * 45;
-      fighter.angle = dir * 0.16;
-      fighter.scaleX = 1.08;
-      fighter.scaleY = 0.94;
-    } else if (fighter.timer < 30) {
-      const back = (fighter.timer - 15) / 15;
-      fighter.x = fighter.baseX + dir * 115 * (1 - back);
-      fighter.y = fighter.baseY;
-      fighter.angle = 0;
-      fighter.scaleX = 1;
-      fighter.scaleY = 1;
+    if (fighter.timer < 10) {
+      const t = fighter.timer / 10;
+      const ease = 1 - Math.pow(1 - t, 3);
+      fighter.x = fighter.baseX + dir * ease * 165;
+      fighter.y = fighter.baseY - Math.sin(t * Math.PI) * 58;
+      fighter.angle = dir * 0.22 * ease;
+      fighter.scaleX = 1.12;
+      fighter.scaleY = 0.92;
+    } else if (fighter.timer < 18) {
+      // Tahan sejenak di titik patuk agar pose attack jelas terbaca
+      fighter.x = fighter.baseX + dir * 165;
+      fighter.y = fighter.baseY - 12;
+      fighter.angle = dir * 0.25;
+      fighter.scaleX = 1.16;
+      fighter.scaleY = 0.9;
+    } else if (fighter.timer < 34) {
+      const back = (fighter.timer - 18) / 16;
+      const easeBack = 1 - Math.pow(1 - back, 2);
+      fighter.x = fighter.baseX + dir * 165 * (1 - easeBack);
+      fighter.y = fighter.baseY - 12 * (1 - easeBack);
+      fighter.angle = dir * 0.25 * (1 - easeBack);
+      fighter.scaleX = 1 + 0.16 * (1 - easeBack);
+      fighter.scaleY = 1 - 0.1 * (1 - easeBack);
     } else {
       fighter.state = "idle";
     }
   } else if (fighter.state === "jump") {
     fighter.timer++;
-    if (fighter.timer < 18) {
-      const t = fighter.timer / 18;
-      fighter.x = fighter.baseX + dir * t * 145;
-      fighter.y = fighter.baseY - Math.sin(t * Math.PI) * 115;
-      fighter.angle = dir * 0.26;
-      fighter.scaleX = 1.14;
-      fighter.scaleY = 1.04;
-    } else if (fighter.timer < 34) {
-      const back = (fighter.timer - 18) / 16;
-      fighter.x = fighter.baseX + dir * 145 * (1 - back);
-      fighter.y = fighter.baseY;
-      fighter.angle = 0;
-      fighter.scaleX = 1;
-      fighter.scaleY = 1;
+    if (fighter.timer < 14) {
+      const t = fighter.timer / 14;
+      const ease = 1 - Math.pow(1 - t, 2);
+      fighter.x = fighter.baseX + dir * ease * 195;
+      fighter.y = fighter.baseY - Math.sin(t * Math.PI * 0.85) * 165;
+      fighter.angle = dir * 0.36 * ease;
+      fighter.scaleX = 1.2;
+      fighter.scaleY = 1.06;
+    } else if (fighter.timer < 24) {
+      // Puncak lompatan taji
+      fighter.x = fighter.baseX + dir * 195;
+      fighter.y = fighter.baseY - 110;
+      fighter.angle = dir * 0.38;
+      fighter.scaleX = 1.24;
+      fighter.scaleY = 1.08;
+    } else if (fighter.timer < 42) {
+      const back = (fighter.timer - 24) / 18;
+      const easeBack = back * back;
+      fighter.x = fighter.baseX + dir * 195 * (1 - easeBack);
+      fighter.y = fighter.baseY - 110 * (1 - easeBack);
+      fighter.angle = dir * 0.38 * (1 - easeBack);
+      fighter.scaleX = 1 + 0.24 * (1 - easeBack);
+      fighter.scaleY = 1 + 0.08 * (1 - easeBack);
     } else {
       fighter.state = "idle";
     }
@@ -350,20 +369,20 @@ function updateFighterMotion(fighter, time, dir, phaseOffset) {
     fighter.timer++;
     const t = Math.min(1, fighter.timer / 22);
     const arc = Math.sin(t * Math.PI);
-    fighter.x = fighter.baseX - dir * arc * 60;
-    fighter.y = fighter.baseY - arc * 26;
-    fighter.angle = -dir * 0.22 * arc;
-    fighter.scaleX = 1 + arc * 0.08;
-    fighter.scaleY = 1 - arc * 0.12;
+    fighter.x = fighter.baseX - dir * arc * 75;
+    fighter.y = fighter.baseY - arc * 36;
+    fighter.angle = -dir * 0.26 * arc;
+    fighter.scaleX = 1 + arc * 0.1;
+    fighter.scaleY = 1 - arc * 0.14;
     if (fighter.timer >= 24) fighter.state = "idle";
   } else if (fighter.state === "hurt") {
     fighter.timer++;
-    const shake = Math.sin(fighter.timer * 1.8) * 6;
-    fighter.x = fighter.baseX - dir * 16 + shake;
+    const shake = Math.sin(fighter.timer * 1.8) * 7;
+    fighter.x = fighter.baseX - dir * 24 + shake;
     fighter.y = fighter.baseY;
-    fighter.angle = -dir * 0.14;
-    fighter.scaleX = 0.94;
-    fighter.scaleY = 1.05;
+    fighter.angle = -dir * 0.18;
+    fighter.scaleX = 0.92;
+    fighter.scaleY = 1.06;
     if (fighter.timer > 18) fighter.state = "idle";
   }
 }
