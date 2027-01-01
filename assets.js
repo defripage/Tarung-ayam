@@ -39,7 +39,7 @@ window.GAME_ASSETS = {
     jago_hitam: {
       label: "🐓 Jago Hitam",
       src: "./ayam-lawan.png",
-      maxHp: 110,
+      maxHp: 100,
       width: 160,
       height: 160,
       particleColor: "#222222",
