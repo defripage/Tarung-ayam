@@ -100,7 +100,7 @@ window.GAME_ASSETS = {
     },
     jago_botak: {
       label: "🐓 Jago Botak",
-      src: "./botakmenang.png",
+      src: "./botakready.png",
       maxHp: 110,
       width: 160,
       height: 160,
