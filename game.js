@@ -6,7 +6,7 @@ const catalog = window.GAME_ASSETS || {};
 const fightersCatalog = catalog.fighters || {};
 const fighterKeys = Object.keys(fightersCatalog);
 
-const arenaConfig = catalog.arenas?.saung_utama || { src: "./ringtinju.jpg" };
+const arenaConfig = catalog.arenas?.saung_utama || { src: "./ringtinju.png" };
 const ARENA_SLOTS = {
   left: arenaConfig.slots?.left || { x: 150, y: 670, facing: 1 },
   right: arenaConfig.slots?.right || { x: 390, y: 660, facing: -1 }
