@@ -28,7 +28,7 @@ window.GAME_ASSETS = {
       healsLeft: 2,
       poses: {
         idle: "./merahidle.png",
-        ready: "./meeahready.png",
+        ready: "./merahready.png",
         attack: "./merahattack.png",
         jump: "./merahattack.png",
         block: "./merahattack.png",
@@ -65,8 +65,7 @@ window.GAME_ASSETS = {
         dodge: "./putihdodge.png",
         hurt: "./putihhurt.png"
       }
-    }, 
-    
+    },
     jago_hitam: {
       label: "🐓 Jago Hitam Putih",
       src: "./hitamputihidle.png",
@@ -95,11 +94,10 @@ window.GAME_ASSETS = {
         jump: "./hitamputihattack.png",
         dodge: "./hitamputihdodge.png",
         hurt: "./hitamputihhurt.png"
-  }
-    }, 
-
+      }
+    },
     jago_botak: {
-      label: "🐓 Jago Hitam",
+      label: "🐓 Jago Botak",
       src: "./botakidle.png",
       maxHp: 110,
       width: 160,
@@ -119,14 +117,14 @@ window.GAME_ASSETS = {
       healAmount: 30,
       healsLeft: 3,
       poses: {
-        idle: "./botakhidle.png",
+        idle: "./botakidle.png",
         ready: "./botakready.png",
         attack: "./botakattack.png",
         block: "./botakattack.png",
         jump: "./botakattack.png",
         dodge: "./botakdodge.png",
-        hurt: "./botakhhurt.png"
-  }
+        hurt: "./botakhurt.png"
+      }
     }
   }
 };
