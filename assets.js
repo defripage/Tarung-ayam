@@ -19,8 +19,8 @@ window.GAME_ASSETS = {
       footOffsetY: 0,
       particleColor: "#a13110",
       stats: {
-        attackPower: 16.5,
-        attackSpeed: 1.0,
+        attackPower: 16,
+        attackSpeed: 1,
         critRate: 0.25,
         blockRate: 0.1
       },
@@ -42,14 +42,14 @@ window.GAME_ASSETS = {
     jago_putih: {
       label: "🐓 Jago Putih",
       src: "./putihmenang.png",
-      maxHp: 96,
+      maxHp: 108,
       width: 160,
       height: 160,
       footOffsetY: 0,
       particleColor: "#e0e0e0",
       stats: {
-        attackPower: 12.5,
-        attackSpeed: 1.5,
+        attackPower: 14,
+        attackSpeed: 1,
         critRate: 0.2,
         blockRate: 0.15
       },
@@ -71,15 +71,15 @@ window.GAME_ASSETS = {
     jago_hitam: {
       label: "🐓 Jago Hitam Putih",
       src: "./hitamputihidle.png",
-      maxHp: 110,
+      maxHp: 113,
       width: 160,
       height: 160,
       footOffsetY: 0,
       spriteFacing: -1, 
       particleColor: "#222222",
       stats: {
-        attackPower: 13,
-        attackSpeed: 1.2,
+        attackPower: 13.5,
+        attackSpeed: 1,
         critRate: 0.2,
         blockRate: 0.18
       },
@@ -108,8 +108,8 @@ window.GAME_ASSETS = {
       spriteFacing: -1, 
       particleColor: "#444444",
       stats: {
-        attackPower: 12.5,
-        attackSpeed: 0.9,
+        attackPower: 11.5,
+        attackSpeed: 1,
         critRate: 0.1,
         blockRate: 0.28
       },
