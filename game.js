@@ -33,6 +33,8 @@ function createFighterState(cfg, initialFacing) {
     baseY: cfg.baseY,
     x: cfg.baseX,
     y: cfg.baseY,
+    clashMidX: null,
+    clashImpactX: null,
     clashTargetX: null,
     clashLift: null,
     clashRebound: 0,
@@ -210,12 +212,6 @@ function finishRound(winner) {
   syncControls();
 }
 
-function swapFighterPositions(a, b) {
-  const tempBaseX = a.baseX;
-  a.baseX = b.baseX;
-  b.baseX = tempBaseX;
-}
-
 function performHeal(fighter) {
   fighter.healsLeft--;
   fighter.hp = Math.min(fighter.maxHp, fighter.hp + fighter.healAmount);
@@ -228,12 +224,11 @@ function performHeal(fighter) {
 
 function resolveClashSide(attacker, defender, isJump) {
   if (Math.random() < defender.dodgeChance) {
-    swapFighterPositions(attacker, defender);
     defender.state = "dodge";
     defender.timer = 0;
     const midX = (attacker.x + defender.x) / 2;
     spawnParticles(midX, defender.baseY + 8, 12, "#d7ccc8");
-    spawnDamageText("SLIP & TUKAR!", defender.x, defender.y - 85, "#81d4fa");
+    spawnDamageText("ELAK!", defender.x, defender.y - 85, "#81d4fa");
     return { dodged: true, blocked: false, damage: 0, isCritical: false };
   }
 
@@ -259,24 +254,28 @@ function startAerialClash() {
 
   const pJump = Math.random() < 0.65;
   const eJump = Math.random() < 0.65;
-  const midX = (player.baseX + enemy.baseX) / 2;
-  const pOnLeft = player.baseX <= enemy.baseX;
-  const contactGap = 42;
+  const clashMidX = (player.baseX + enemy.baseX) / 2;
+  const pIsLeft = player.baseX <= enemy.baseX;
+  const gap = 38;
 
   player.state = pJump ? "jump" : "attack";
   enemy.state = eJump ? "jump" : "attack";
   player.timer = 0;
   enemy.timer = 0;
 
-  // Titik kontak nyata: berhenti di depan lawan (tidak melewati midX)
-  player.clashTargetX = pOnLeft ? midX - contactGap : midX + contactGap;
-  enemy.clashTargetX = pOnLeft ? midX + contactGap : midX - contactGap;
-  player.clashLift = pJump ? 150 : 100;
-  enemy.clashLift = eJump ? 132 : 92;
+  // Titik tabrakan terkunci: tidak boleh saling melewati clashMidX
+  player.clashMidX = clashMidX;
+  enemy.clashMidX = clashMidX;
+  player.clashImpactX = pIsLeft ? clashMidX - gap : clashMidX + gap;
+  enemy.clashImpactX = pIsLeft ? clashMidX + gap : clashMidX - gap;
+  player.clashTargetX = player.clashImpactX;
+  enemy.clashTargetX = enemy.clashImpactX;
+  player.clashLift = pJump ? 145 : 95;
+  enemy.clashLift = eJump ? 137 : 89;
   player.clashRebound = 0;
   enemy.clashRebound = 0;
 
-  announce("ADU TAJI DI UDARA!");
+  announce("TABRAKAN DI UDARA!");
 
   schedule(() => {
     if (roundOver) return;
@@ -284,15 +283,16 @@ function startAerialClash() {
     const pRes = resolveClashSide(player, enemy, pJump);
     const eRes = resolveClashSide(enemy, player, eJump);
 
-    const pPushDir = player.baseX <= enemy.baseX ? -1 : 1;
-    const ePushDir = enemy.baseX <= player.baseX ? -1 : 1;
+    // Dorongan pantulan menjauhi titik tabrakan
+    const pBounceDir = player.baseX <= enemy.baseX ? -1 : 1;
+    const eBounceDir = enemy.baseX <= player.baseX ? -1 : 1;
 
     if (!pRes.dodged) {
       enemy.hp = Math.max(0, enemy.hp - pRes.damage);
       enemy.flashTimer = pRes.blocked ? 4 : 10;
       enemy.state = pRes.blocked ? "block" : "hurt";
       enemy.timer = 0;
-      enemy.clashRebound = ePushDir * (pRes.blocked ? 26 : 48);
+      enemy.clashRebound = eBounceDir * (pRes.blocked ? 28 : 54);
       spawnDamageText(
         pRes.blocked ? `TANGKIS! -${pRes.damage}` : pRes.isCritical ? `KRIT! -${pRes.damage}` : `-${pRes.damage}`,
         enemy.x,
@@ -306,7 +306,7 @@ function startAerialClash() {
       player.flashTimer = eRes.blocked ? 4 : 10;
       player.state = eRes.blocked ? "block" : "hurt";
       player.timer = 0;
-      player.clashRebound = pPushDir * (eRes.blocked ? 26 : 48);
+      player.clashRebound = pBounceDir * (eRes.blocked ? 28 : 54);
       spawnDamageText(
         eRes.blocked ? `TANGKIS! -${eRes.damage}` : eRes.isCritical ? `KRIT! -${eRes.damage}` : `-${eRes.damage}`,
         player.x,
@@ -315,7 +315,7 @@ function startAerialClash() {
       );
     }
 
-    spawnParticles(midX, Math.min(player.y, enemy.y) - 65, 18, "#ffe082");
+    spawnParticles(clashMidX, Math.min(player.y, enemy.y) - 65, 22, "#ffe082");
     updateHUD();
 
     if (player.hp <= 0 && enemy.hp <= 0) {
@@ -385,14 +385,11 @@ function updateFighterMotion(fighter, opponent, phaseOffset, time) {
 
   fighter.facing = opponent.baseX > fighter.baseX ? 1 : -1;
   const dir = fighter.facing;
-  const midX = (fighter.baseX + opponent.baseX) / 2;
-  const clampToSide = (xVal) =>
-    fighter.baseX <= opponent.baseX ? Math.min(xVal, midX - 24) : Math.max(xVal, midX + 24);
-
-  const defaultReach = dir * 165;
-  const reach = (fighter.clashTargetX != null)
-    ? (fighter.clashTargetX - fighter.baseX)
-    : defaultReach;
+  const isLeft = fighter.baseX <= opponent.baseX;
+  const clashMidX = fighter.clashMidX ?? ((fighter.baseX + opponent.baseX) / 2);
+  const gap = 38;
+  const impactX = fighter.clashImpactX ?? (isLeft ? clashMidX - gap : clashMidX + gap);
+  const clampImpact = (val) => (isLeft ? Math.min(val, impactX) : Math.max(val, impactX));
   const lift = fighter.clashLift ?? 110;
 
   if (fighter.state === "idle") {
@@ -408,13 +405,13 @@ function updateFighterMotion(fighter, opponent, phaseOffset, time) {
     if (fighter.timer < 10) {
       const t = fighter.timer / 10;
       const ease = 1 - Math.pow(1 - t, 3);
-      fighter.x = clampToSide(fighter.baseX + reach * ease);
+      fighter.x = clampImpact(fighter.baseX + (impactX - fighter.baseX) * ease);
       fighter.y = fighter.baseY - Math.sin(t * Math.PI) * (lift * 0.65);
       fighter.angle = dir * 0.24 * ease;
       fighter.scaleX = 1.12;
       fighter.scaleY = 0.94;
     } else if (fighter.timer < 20) {
-      fighter.x = clampToSide(fighter.baseX + reach);
+      fighter.x = impactX;
       fighter.y = fighter.baseY - lift * 0.45;
       fighter.angle = dir * 0.26;
       fighter.scaleX = 1.16;
@@ -422,7 +419,7 @@ function updateFighterMotion(fighter, opponent, phaseOffset, time) {
     } else if (fighter.timer < 36) {
       const back = (fighter.timer - 20) / 16;
       const easeBack = 1 - Math.pow(1 - back, 2);
-      fighter.x = clampToSide(fighter.baseX + reach * (1 - easeBack));
+      fighter.x = fighter.baseX + (impactX - fighter.baseX) * (1 - easeBack);
       fighter.y = fighter.baseY - lift * 0.45 * (1 - easeBack);
       fighter.angle = dir * 0.26 * (1 - easeBack);
       fighter.scaleX = 1 + 0.16 * (1 - easeBack);
@@ -445,13 +442,14 @@ function updateFighterMotion(fighter, opponent, phaseOffset, time) {
     } else if (fighter.timer < 18) {
       const t = (fighter.timer - 5) / 13;
       const ease = 1 - Math.pow(1 - t, 2.2);
-      fighter.x = clampToSide(fighter.baseX - dir * 14 + (reach + dir * 14) * ease);
+      const startX = fighter.baseX - dir * 14;
+      fighter.x = clampImpact(startX + (impactX - startX) * ease);
       fighter.y = fighter.baseY + 8 - Math.sin(t * Math.PI * 0.88) * lift;
       fighter.angle = dir * 0.42 * ease;
       fighter.scaleX = 1.22;
       fighter.scaleY = 1.08;
     } else if (fighter.timer < 28) {
-      fighter.x = clampToSide(fighter.baseX + reach);
+      fighter.x = impactX;
       fighter.y = fighter.baseY - lift * 0.72;
       fighter.angle = dir * 0.44;
       fighter.scaleX = 1.26;
@@ -459,7 +457,7 @@ function updateFighterMotion(fighter, opponent, phaseOffset, time) {
     } else if (fighter.timer < 44) {
       const back = (fighter.timer - 28) / 16;
       const easeBack = back * back;
-      fighter.x = clampToSide(fighter.baseX + reach * (1 - easeBack));
+      fighter.x = fighter.baseX + (impactX - fighter.baseX) * (1 - easeBack);
       fighter.y = fighter.baseY - lift * 0.72 * (1 - easeBack);
       fighter.angle = dir * 0.44 * (1 - easeBack);
       fighter.scaleX = 1 + 0.26 * (1 - easeBack);
@@ -472,7 +470,8 @@ function updateFighterMotion(fighter, opponent, phaseOffset, time) {
     fighter.clashRebound *= 0.86;
     const t = Math.min(1, fighter.timer / 12);
     const arc = Math.sin(t * Math.PI);
-    fighter.x = clampToSide(fighter.baseX + reach * 0.45 * arc + fighter.clashRebound);
+    const blockTarget = fighter.baseX + (impactX - fighter.baseX) * 0.45 + fighter.clashRebound;
+    fighter.x = clampImpact(blockTarget);
     fighter.y = fighter.baseY - arc * 56;
     fighter.angle = dir * 0.2 * arc;
     fighter.scaleX = 1.1 + arc * 0.08;
