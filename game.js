@@ -273,62 +273,115 @@ function performHeal(fighter) {
   announce(`${fighter.id} MERAWAT DIRI!`);
 }
 
-function performAttack(attacker, defender, type, onDone) {
-  const isJump = type === "lompat";
-  attacker.state = isJump ? "jump" : "attack";
-  attacker.timer = 0;
+function resolveClashSide(attacker, defender, isJump) {
+  if (Math.random() < defender.dodgeChance) {
+    swapFighterPositions(attacker, defender);
+    defender.state = "dodge";
+    defender.timer = 0;
+    const midX = (attacker.x + defender.x) / 2;
+    spawnParticles(midX, defender.baseY + 8, 12, "#d7ccc8");
+    spawnDamageText("SLIP & TUKAR!", defender.x, defender.y - 85, "#81d4fa");
+    return { dodged: true, blocked: false, damage: 0, isCritical: false };
+  }
 
+  const speedBonus = 1 + Math.max(-0.15, Math.min(0.25, (attacker.attackSpeed - defender.attackSpeed) * 0.25));
   const variance = 0.85 + Math.random() * 0.3;
-  let damage = Math.round(attacker.attackPower * variance * (isJump ? attacker.jumpPower : 1));
+  let damage = Math.round(attacker.attackPower * variance * (isJump ? attacker.jumpPower : 1) * speedBonus);
+
   const isCritical = Math.random() < attacker.critRate;
   if (isCritical) damage = Math.round(damage * 1.5);
 
-  announce(isJump ? `${attacker.id} TERBANG TAJI!` : `${attacker.id} TERBANG MEMATUK!`);
+  let blocked = false;
+  if (Math.random() < defender.blockRate) {
+    blocked = true;
+    damage = Math.max(1, Math.round(damage * 0.35));
+  }
 
-  schedule(() => {
-    if (roundOver) return;
-    resolveHit(attacker, defender, damage, isCritical);
-
-    if (defender.hp <= 0) {
-      finishRound(attacker === player ? "player" : "enemy");
-      return;
-    }
-
-    schedule(() => {
-      if (!roundOver && onDone) onDone();
-    }, getTurnDelayMs(attacker, isJump));
-  }, isJump ? 440 : 340);
+  return { dodged: false, blocked, damage, isCritical };
 }
 
-function takeAutoTurn(actor, target, nextTurnFn) {
+function startAerialClash() {
   if (!battleStarted || roundOver || autoBusy) return;
   autoBusy = true;
 
-  const lowHp = actor.hp <= actor.maxHp * 0.45;
-  const shouldHeal = lowHp && actor.healsLeft > 0 && Math.random() < actor.healChance;
+  const pJump = Math.random() < 0.65;
+  const eJump = Math.random() < 0.65;
+  const midX = (player.baseX + enemy.baseX) / 2;
 
-  if (shouldHeal) {
-    performHeal(actor);
+  player.state = pJump ? "jump" : "attack";
+  enemy.state = eJump ? "jump" : "attack";
+  player.timer = 0;
+  enemy.timer = 0;
+
+  // Targetkan kedua ayam ke titik bentrok udara di tengah arena
+  player.clashTargetX = midX - 28;
+  enemy.clashTargetX = midX + 28;
+  player.clashLift = pJump ? 155 : 105;
+  enemy.clashLift = eJump ? 135 : 95;
+
+  announce("BENTROK UDARA!");
+
+  schedule(() => {
+    if (roundOver) return;
+
+    const pRes = resolveClashSide(player, enemy, pJump);
+    const eRes = resolveClashSide(enemy, player, eJump);
+
+    if (!pRes.dodged) {
+      enemy.hp = Math.max(0, enemy.hp - pRes.damage);
+      enemy.flashTimer = pRes.blocked ? 4 : 10;
+      if (pRes.blocked) enemy.state = "block";
+      spawnDamageText(
+        pRes.blocked ? `TANGKIS! -${pRes.damage}` : pRes.isCritical ? `KRIT! -${pRes.damage}` : `-${pRes.damage}`,
+        enemy.x,
+        enemy.y - 80,
+        pRes.blocked ? "#90caf9" : pRes.isCritical ? "#ffd700" : "#ff3300"
+      );
+    }
+
+    if (!eRes.dodged) {
+      player.hp = Math.max(0, player.hp - eRes.damage);
+      player.flashTimer = eRes.blocked ? 4 : 10;
+      if (eRes.blocked) player.state = "block";
+      spawnDamageText(
+        eRes.blocked ? `TANGKIS! -${eRes.damage}` : eRes.isCritical ? `KRIT! -${eRes.damage}` : `-${eRes.damage}`,
+        player.x,
+        player.y - 80,
+        eRes.blocked ? "#90caf9" : eRes.isCritical ? "#ffd700" : "#ff3300"
+      );
+    }
+
+    spawnParticles(midX, Math.min(player.y, enemy.y) - 65, 18, "#ffe082");
+    updateHUD();
+
+    if (player.hp <= 0 && enemy.hp <= 0) {
+      finishRound(player.hp >= enemy.hp ? "player" : "enemy");
+      return;
+    }
+    if (enemy.hp <= 0) {
+      finishRound("player");
+      return;
+    }
+    if (player.hp <= 0) {
+      finishRound("enemy");
+      return;
+    }
+
+    // Cek heal otomatis setelah bentrok jika HP kritis
+    [player, enemy].forEach((f) => {
+      if (f.hp > 0 && f.hp <= f.maxHp * 0.4 && f.healsLeft > 0 && Math.random() < f.healChance) {
+        performHeal(f);
+      }
+    });
+
+    const avgSpeed = Math.max(0.6, (player.attackSpeed + enemy.attackSpeed) / 2);
+    const nextDelay = Math.round(920 / avgSpeed);
+
     schedule(() => {
       autoBusy = false;
-      if (battleStarted && !roundOver) nextTurnFn();
-    }, getTurnDelayMs(actor, false));
-    return;
-  }
-
-  const moveType = Math.random() < 0.45 ? "lompat" : "patuk";
-  performAttack(actor, target, moveType, () => {
-    autoBusy = false;
-    if (battleStarted && !roundOver) nextTurnFn();
-  });
-}
-
-function stepPlayerAuto() {
-  takeAutoTurn(player, enemy, stepEnemyAuto);
-}
-
-function stepEnemyAuto() {
-  takeAutoTurn(enemy, player, stepPlayerAuto);
+      if (battleStarted && !roundOver) startAerialClash();
+    }, nextDelay);
+  }, 420);
 }
 
 function startAutoBattle() {
@@ -336,7 +389,12 @@ function startAutoBattle() {
   battleStarted = true;
   autoBusy = false;
   syncControls();
-  announce("PERTARUNGAN DIMULAI!");
+  announce("PERTARUNGAN UDARA DIMULAI!");
+
+  schedule(() => {
+    if (battleStarted && !roundOver) startAerialClash();
+  }, 350);
+}
 
   schedule(() => {
     if (battleStarted && !roundOver) stepPlayerAuto();
