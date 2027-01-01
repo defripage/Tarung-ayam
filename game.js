@@ -5,8 +5,9 @@ const SCORE_KEY = "tarung_ayam_score_v1";
 const catalog = window.GAME_ASSETS;
 
 let scores = loadScores();
-let isTurn = true;
+let battleStarted = false;
 let roundOver = false;
+let autoBusy = false;
 let assetErrors = [];
 let assetsReady = 0;
 
@@ -36,14 +37,23 @@ function createFighterState(cfg) {
     particleColor: cfg.particleColor,
     poses: cfg.poses || {},
     poseImages: {},
+
+    // Atribut dasar (bisa ditimpa dari assets.js)
+    atk: cfg.atk ?? 12,
+    jumpPower: cfg.jumpPower ?? 1.35,
+    critChance: cfg.critChance ?? 0.25,
     dodgeChance: cfg.dodgeChance ?? 0.18,
+    healChance: cfg.healChance ?? 0.28,
+    healAmount: cfg.healAmount ?? 25,
+    attackInterval: cfg.attackInterval ?? 1450,
+    healsLeft: cfg.healsLeft ?? 2,
+
     flashTimer: 0,
     scaleX: 1,
     scaleY: 1,
     angle: 0,
     state: "idle",
-    timer: 0,
-    healsLeft: 2
+    timer: 0
   };
 }
 
@@ -114,17 +124,20 @@ function clearScheduled() {
 }
 
 function announce(msg) {
-  document.getElementById("announcer").textContent = msg;
+  const el = document.getElementById("announcer");
+  if (el) el.textContent = msg;
 }
 
 function syncControls() {
-  const disabled = !isTurn || roundOver || player.hp <= 0 || enemy.hp <= 0;
-  document.getElementById("btn-patuk").disabled = disabled;
-  document.getElementById("btn-lompat").disabled = disabled;
-  document.getElementById("btn-heal").disabled = disabled || player.healsLeft <= 0;
+  const btnStart = document.getElementById("btn-start");
+  const startWrap = document.getElementById("start-controls");
+  const battleWrap = document.getElementById("battle-controls");
+  const resetWrap = document.getElementById("reset-controls");
 
-  document.getElementById("battle-controls").style.display = roundOver ? "none" : "flex";
-  document.getElementById("reset-controls").style.display = roundOver ? "flex" : "none";
+  if (battleWrap) battleWrap.style.display = "none";
+  if (startWrap) startWrap.style.display = (!battleStarted && !roundOver) ? "flex" : "none";
+  if (btnStart) btnStart.disabled = battleStarted || roundOver;
+  if (resetWrap) resetWrap.style.display = roundOver ? "flex" : "none";
 }
 
 function updateHUD() {
@@ -139,7 +152,9 @@ function updateHUD() {
 
   document.getElementById("score-player").textContent = `Menang: ${scores.win}`;
   document.getElementById("score-enemy").textContent = `Kalah: ${scores.loss}`;
-  document.getElementById("heal-info").textContent = `Rawat: ${player.healsLeft}x`;
+
+  const healInfo = document.getElementById("heal-info");
+  if (healInfo) healInfo.textContent = `Rawat: ${player.healsLeft}x`;
 }
 
 function spawnParticles(x, y, count, color) {
@@ -162,7 +177,10 @@ function spawnDamageText(text, x, y, color = "#ff3300") {
 
 function finishRound(winner) {
   roundOver = true;
-  isTurn = false;
+  battleStarted = false;
+  autoBusy = false;
+  clearScheduled();
+
   if (winner === "player") {
     scores.win++;
     announce("JAGO MERAH MENANG!");
@@ -204,79 +222,88 @@ function resolveHit(attacker, defender, baseDamage, isCritical, hitLabel) {
   return true;
 }
 
-function playerAttack(type) {
-  if (!isTurn || roundOver) return;
-  isTurn = false;
-  syncControls();
+function performHeal(fighter) {
+  fighter.healsLeft--;
+  fighter.hp = Math.min(fighter.maxHp, fighter.hp + fighter.healAmount);
+  updateHUD();
 
+  spawnParticles(fighter.x, fighter.y - 40, 12, "#4caf50");
+  spawnDamageText(`+${fighter.healAmount} HP`, fighter.x, fighter.y - 80, "#4caf50");
+  announce(`${fighter.id} MERAWAT DIRI!`);
+}
+
+function performAttack(attacker, defender, type, onDone) {
   const isJump = type === "lompat";
-  player.state = isJump ? "jump" : "attack";
-  player.timer = 0;
+  attacker.state = isJump ? "jump" : "attack";
+  attacker.timer = 0;
 
-  let damage = isJump
-    ? Math.floor(Math.random() * 18) + 12
-    : Math.floor(Math.random() * 12) + 8;
-  const isCritical = Math.random() < 0.25;
-  if (isCritical) damage = Math.floor(damage * 1.5);
+  const variance = 0.8 + Math.random() * 0.4;
+  let damage = Math.round(attacker.atk * variance * (isJump ? attacker.jumpPower : 1));
+  const isCritical = Math.random() < attacker.critChance;
+  if (isCritical) damage = Math.round(damage * 1.5);
 
-  announce(isJump ? "TAJI LOMPAT MENYERANG!" : "JAGO MERAH MEMATUK!");
+  announce(
+    isJump
+      ? `${attacker.id} TAJI LOMPAT!`
+      : `${attacker.id} MEMATUK!`
+  );
 
   schedule(() => {
-    resolveHit(player, enemy, damage, isCritical);
+    if (roundOver) return;
+    resolveHit(attacker, defender, damage, isCritical);
 
-    if (enemy.hp <= 0) {
-      finishRound("player");
-    } else {
-      schedule(enemyTurn, isJump ? 1550 : 1300);
+    if (defender.hp <= 0) {
+      finishRound(attacker === player ? "player" : "enemy");
+      return;
     }
+
+    schedule(() => {
+      if (!roundOver && onDone) onDone();
+    }, isJump ? 950 : 750);
   }, isJump ? 440 : 340);
 }
 
-function playerHeal() {
-  if (!isTurn || roundOver || player.healsLeft <= 0) return;
-  if (player.hp >= player.maxHp) {
-    announce("DARAH SUDAH PENUH!");
+function takeAutoTurn(actor, target, nextTurnFn) {
+  if (!battleStarted || roundOver || autoBusy) return;
+  autoBusy = true;
+
+  const lowHp = actor.hp <= actor.maxHp * 0.45;
+  const shouldHeal = lowHp && actor.healsLeft > 0 && Math.random() < actor.healChance;
+
+  if (shouldHeal) {
+    performHeal(actor);
+    schedule(() => {
+      autoBusy = false;
+      if (battleStarted && !roundOver) nextTurnFn();
+    }, 900);
     return;
   }
 
-  isTurn = false;
-  syncControls();
-
-  player.healsLeft--;
-  const healAmount = 25;
-  player.hp = Math.min(player.maxHp, player.hp + healAmount);
-  updateHUD();
-
-  spawnParticles(player.x, player.y - 40, 12, "#4caf50");
-  spawnDamageText(`+${healAmount} HP`, player.x, player.y - 80, "#4caf50");
-  announce("JAGO MERAH MERAWAT DIRI!");
-
-  schedule(enemyTurn, 1300);
+  const moveType = Math.random() < 0.42 ? "lompat" : "patuk";
+  performAttack(actor, target, moveType, () => {
+    autoBusy = false;
+    if (battleStarted && !roundOver) nextTurnFn();
+  });
 }
 
-function enemyTurn() {
-  if (roundOver || enemy.hp <= 0) return;
+function stepPlayerAuto() {
+  takeAutoTurn(player, enemy, stepEnemyAuto);
+}
 
-  const isSpecial = Math.random() < 0.4;
-  enemy.state = isSpecial ? "jump" : "attack";
-  enemy.timer = 0;
+function stepEnemyAuto() {
+  takeAutoTurn(enemy, player, stepPlayerAuto);
+}
 
-  const damage = isSpecial
-    ? Math.floor(Math.random() * 16) + 12
-    : Math.floor(Math.random() * 10) + 6;
-  announce(isSpecial ? "JAGO HITAM MENERJANG!" : "JAGO HITAM MEMATUK!");
+function startAutoBattle() {
+  if (battleStarted || roundOver) return;
+  battleStarted = true;
+  autoBusy = false;
+  syncControls();
+  announce("PERTARUNGAN DIMULAI!");
 
   schedule(() => {
-    resolveHit(enemy, player, damage, false);
-
-    if (player.hp <= 0) {
-      finishRound("enemy");
-    } else {
-      isTurn = true;
-      announce("GILIRANMU!");
-      syncControls();
-    }
-  }, isSpecial ? 440 : 340);
+    if (battleStarted && !roundOver) stepPlayerAuto();
+  }, 450);
 }
 
 function resetBattle() {
@@ -292,11 +319,12 @@ function resetBattle() {
   particles.length = 0;
   damageTexts.length = 0;
   roundOver = false;
-  isTurn = true;
+  battleStarted = false;
+  autoBusy = false;
 
   updateHUD();
   syncControls();
-  announce("RONDE BARU! GILIRANMU!");
+  announce("TEKAN START UNTUK BERADU!");
 }
 
 function updateFighterMotion(fighter, time, dir, phaseOffset) {
@@ -320,7 +348,6 @@ function updateFighterMotion(fighter, time, dir, phaseOffset) {
       fighter.scaleX = 1.12;
       fighter.scaleY = 0.92;
     } else if (fighter.timer < 18) {
-      // Tahan sejenak di titik patuk agar pose attack jelas terbaca
       fighter.x = fighter.baseX + dir * 165;
       fighter.y = fighter.baseY - 12;
       fighter.angle = dir * 0.25;
@@ -343,7 +370,6 @@ function updateFighterMotion(fighter, time, dir, phaseOffset) {
       spawnParticles(fighter.x, fighter.baseY - 6, 10, "#d7ccc8");
     }
     if (fighter.timer < 5) {
-      // Ancang-ancang singkat sebelum melesat
       const p = fighter.timer / 5;
       fighter.x = fighter.baseX - dir * p * 14;
       fighter.y = fighter.baseY + p * 8;
@@ -351,23 +377,20 @@ function updateFighterMotion(fighter, time, dir, phaseOffset) {
       fighter.scaleX = 1.06;
       fighter.scaleY = 0.9;
     } else if (fighter.timer < 18) {
-      // Melompat tinggi & menyodorkan taji
       const t = (fighter.timer - 5) / 13;
       const ease = 1 - Math.pow(1 - t, 2.2);
       fighter.x = fighter.baseX - dir * 14 + dir * ease * 215;
       fighter.y = fighter.baseY + 8 - Math.sin(t * Math.PI * 0.88) * 185;
-      fighter.angle = dir * (0.42 * ease);
+      fighter.angle = dir * 0.42 * ease;
       fighter.scaleX = 1.22;
       fighter.scaleY = 1.08;
     } else if (fighter.timer < 26) {
-      // Tahan sejenak di puncak serangan
       fighter.x = fighter.baseX + dir * 201;
       fighter.y = fighter.baseY - 118;
       fighter.angle = dir * 0.44;
       fighter.scaleX = 1.26;
       fighter.scaleY = 1.1;
     } else if (fighter.timer < 42) {
-      // Turun & mendarat dengan recoil ringan
       const back = (fighter.timer - 26) / 16;
       const easeBack = back * back;
       fighter.x = fighter.baseX + dir * 201 * (1 - easeBack);
@@ -378,7 +401,6 @@ function updateFighterMotion(fighter, time, dir, phaseOffset) {
     } else {
       fighter.state = "idle";
     }
-
   } else if (fighter.state === "dodge") {
     fighter.timer++;
     const t = Math.min(1, fighter.timer / 22);
@@ -490,7 +512,7 @@ function loadAsset(img, src, label, onLoaded) {
     if (onLoaded) onLoaded();
     if (assetsReady === 3 && assetErrors.length === 0) {
       document.getElementById("status-note").textContent = "";
-      announce("SIAP BERTARUNG!");
+      announce("SIAP! TEKAN START!");
       syncControls();
     }
   };
@@ -502,10 +524,8 @@ function loadAsset(img, src, label, onLoaded) {
   img.src = src;
 }
 
-document.getElementById("btn-patuk").addEventListener("click", () => playerAttack("patuk"));
-document.getElementById("btn-lompat").addEventListener("click", () => playerAttack("lompat"));
-document.getElementById("btn-heal").addEventListener("click", playerHeal);
-document.getElementById("btn-reset").addEventListener("click", resetBattle);
+document.getElementById("btn-start")?.addEventListener("click", startAutoBattle);
+document.getElementById("btn-reset")?.addEventListener("click", resetBattle);
 
 loadAsset(imgArena, arenaConfig.src, arenaConfig.src);
 loadAsset(imgPlayer, playerConfig.src, playerConfig.src, () => {
