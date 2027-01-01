@@ -339,32 +339,46 @@ function updateFighterMotion(fighter, time, dir, phaseOffset) {
     }
   } else if (fighter.state === "jump") {
     fighter.timer++;
-    if (fighter.timer < 14) {
-      const t = fighter.timer / 14;
-      const ease = 1 - Math.pow(1 - t, 2);
-      fighter.x = fighter.baseX + dir * ease * 195;
-      fighter.y = fighter.baseY - Math.sin(t * Math.PI * 0.85) * 165;
-      fighter.angle = dir * 0.36 * ease;
-      fighter.scaleX = 1.2;
-      fighter.scaleY = 1.06;
-    } else if (fighter.timer < 24) {
-      // Puncak lompatan taji
-      fighter.x = fighter.baseX + dir * 195;
-      fighter.y = fighter.baseY - 110;
-      fighter.angle = dir * 0.38;
-      fighter.scaleX = 1.24;
+    if (fighter.timer === 3) {
+      spawnParticles(fighter.x, fighter.baseY - 6, 10, "#d7ccc8");
+    }
+    if (fighter.timer < 5) {
+      // Ancang-ancang singkat sebelum melesat
+      const p = fighter.timer / 5;
+      fighter.x = fighter.baseX - dir * p * 14;
+      fighter.y = fighter.baseY + p * 8;
+      fighter.angle = -dir * 0.08 * p;
+      fighter.scaleX = 1.06;
+      fighter.scaleY = 0.9;
+    } else if (fighter.timer < 18) {
+      // Melompat tinggi & menyodorkan taji
+      const t = (fighter.timer - 5) / 13;
+      const ease = 1 - Math.pow(1 - t, 2.2);
+      fighter.x = fighter.baseX - dir * 14 + dir * ease * 215;
+      fighter.y = fighter.baseY + 8 - Math.sin(t * Math.PI * 0.88) * 185;
+      fighter.angle = dir * (0.42 * ease);
+      fighter.scaleX = 1.22;
       fighter.scaleY = 1.08;
+    } else if (fighter.timer < 26) {
+      // Tahan sejenak di puncak serangan
+      fighter.x = fighter.baseX + dir * 201;
+      fighter.y = fighter.baseY - 118;
+      fighter.angle = dir * 0.44;
+      fighter.scaleX = 1.26;
+      fighter.scaleY = 1.1;
     } else if (fighter.timer < 42) {
-      const back = (fighter.timer - 24) / 18;
+      // Turun & mendarat dengan recoil ringan
+      const back = (fighter.timer - 26) / 16;
       const easeBack = back * back;
-      fighter.x = fighter.baseX + dir * 195 * (1 - easeBack);
-      fighter.y = fighter.baseY - 110 * (1 - easeBack);
-      fighter.angle = dir * 0.38 * (1 - easeBack);
-      fighter.scaleX = 1 + 0.24 * (1 - easeBack);
-      fighter.scaleY = 1 + 0.08 * (1 - easeBack);
+      fighter.x = fighter.baseX + dir * 201 * (1 - easeBack);
+      fighter.y = fighter.baseY - 118 * (1 - easeBack);
+      fighter.angle = dir * 0.44 * (1 - easeBack);
+      fighter.scaleX = 1 + 0.26 * (1 - easeBack);
+      fighter.scaleY = 1 + 0.1 * (1 - easeBack);
     } else {
       fighter.state = "idle";
     }
+
   } else if (fighter.state === "dodge") {
     fighter.timer++;
     const t = Math.min(1, fighter.timer / 22);
