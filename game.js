@@ -23,10 +23,12 @@ const imgArena = new Image();
 const imgPlayer = new Image();
 const imgEnemy = new Image();
 
-function createFighterState(cfg) {
+function createFighterState(cfg, initialFacing) {
   const s = cfg.stats || {};
   return {
     id: cfg.label,
+    initialFacing,
+    facing: initialFacing,
     baseX: cfg.baseX,
     baseY: cfg.baseY,
     x: cfg.baseX,
@@ -61,8 +63,8 @@ function createFighterState(cfg) {
   };
 }
 
-const player = createFighterState(playerConfig);
-const enemy = createFighterState(enemyConfig);
+const player = createFighterState(playerConfig, 1);
+const enemy = createFighterState(enemyConfig, -1);
 
 function getTurnDelayMs(fighter, isJump) {
   const speed = Math.max(0.4, Number(fighter.attackSpeed) || 1);
@@ -94,9 +96,11 @@ function getPoseImage(fighter, fallbackImg) {
   const stateOrder =
     fighter.state === "jump"
       ? ["jump", "attack", "idle", "ready"]
-      : fighter.state === "idle"
-        ? ["idle", "ready"]
-        : [fighter.state, "idle", "ready"];
+      : fighter.state === "block"
+        ? ["block", "attack", "idle", "ready"]
+        : fighter.state === "idle"
+          ? ["idle", "ready"]
+          : [fighter.state, "idle", "ready"];
 
   for (const key of stateOrder) {
     const img = fighter.poseImages?.[key];
@@ -203,14 +207,24 @@ function finishRound(winner) {
   syncControls();
 }
 
+function swapFighterPositions(a, b) {
+  const tempBaseX = a.baseX;
+  a.baseX = b.baseX;
+  b.baseX = tempBaseX;
+}
+
 function resolveHit(attacker, defender, baseDamage, isCritical, hitLabel) {
   const roll = Math.random();
   if (roll < defender.dodgeChance) {
+    // Bertukar posisi: penyerang terbang di atas, yang menghindar menyelinap lewat bawah
+    swapFighterPositions(attacker, defender);
     defender.state = "dodge";
     defender.timer = 0;
-    spawnParticles(defender.x, defender.baseY - 10, 8, "#ffe082");
-    spawnDamageText("MENGHINDAR!", defender.x, defender.y - 85, "#81d4fa");
-    announce(`${defender.id} MENGHINDAR!`);
+
+    const midX = (attacker.x + defender.x) / 2;
+    spawnParticles(midX, defender.baseY + 8, 12, "#d7ccc8");
+    spawnDamageText("SLIP & TUKAR!", defender.x, defender.y - 85, "#81d4fa");
+    announce(`${defender.id} MENYELINAP & TUKAR POSISI!`);
     return false;
   }
 
@@ -219,18 +233,25 @@ function resolveHit(attacker, defender, baseDamage, isCritical, hitLabel) {
   if (Math.random() < defender.blockRate) {
     blocked = true;
     finalDamage = Math.max(1, Math.round(baseDamage * 0.35));
+    // Kedua ayam saling menghantam di udara memakai pose block (attack)
+    defender.state = "block";
+    defender.timer = 0;
+    defender.flashTimer = 4;
+  } else {
+    defender.state = "hurt";
+    defender.timer = 0;
+    defender.flashTimer = 10;
   }
 
   defender.hp = Math.max(0, defender.hp - finalDamage);
-  defender.state = blocked ? "dodge" : "hurt";
-  defender.timer = 0;
-  defender.flashTimer = blocked ? 4 : 10;
   updateHUD();
 
-  spawnParticles(defender.x, defender.y - 40, blocked ? 9 : 15, blocked ? "#90caf9" : defender.particleColor);
+  const clashX = (attacker.x + defender.x) / 2;
+  const clashY = Math.min(attacker.y, defender.y) - 55;
+  spawnParticles(clashX, clashY, blocked ? 14 : 15, blocked ? "#ffe082" : defender.particleColor);
   spawnDamageText(
     blocked
-      ? `DITAHAN! -${finalDamage}`
+      ? `ADU SAYAP! -${finalDamage}`
       : isCritical
         ? `KRITIKAL! -${finalDamage}`
         : `-${finalDamage}`,
@@ -262,7 +283,7 @@ function performAttack(attacker, defender, type, onDone) {
   const isCritical = Math.random() < attacker.critRate;
   if (isCritical) damage = Math.round(damage * 1.5);
 
-  announce(isJump ? `${attacker.id} TAJI LOMPAT!` : `${attacker.id} MEMATUK!`);
+  announce(isJump ? `${attacker.id} TERBANG TAJI!` : `${attacker.id} TERBANG MEMATUK!`);
 
   schedule(() => {
     if (roundOver) return;
@@ -295,7 +316,7 @@ function takeAutoTurn(actor, target, nextTurnFn) {
     return;
   }
 
-  const moveType = Math.random() < 0.42 ? "lompat" : "patuk";
+  const moveType = Math.random() < 0.45 ? "lompat" : "patuk";
   performAttack(actor, target, moveType, () => {
     autoBusy = false;
     if (battleStarted && !roundOver) nextTurnFn();
@@ -327,8 +348,8 @@ function resetBattle() {
   const savedPlayerPoses = player.poseImages;
   const savedEnemyPoses = enemy.poseImages;
 
-  Object.assign(player, createFighterState(playerConfig));
-  Object.assign(enemy, createFighterState(enemyConfig));
+  Object.assign(player, createFighterState(playerConfig, 1));
+  Object.assign(enemy, createFighterState(enemyConfig, -1));
   player.poseImages = savedPlayerPoses;
   enemy.poseImages = savedEnemyPoses;
 
@@ -343,8 +364,12 @@ function resetBattle() {
   announce("TEKAN START UNTUK BERADU!");
 }
 
-function updateFighterMotion(fighter, time, dir, phaseOffset) {
+function updateFighterMotion(fighter, opponent, phaseOffset, time) {
   if (fighter.flashTimer > 0) fighter.flashTimer--;
+
+  // Arah hadap selalu mengarah ke lawan (selaras dengan posisi setelah tukar tempat)
+  fighter.facing = opponent.baseX >= fighter.baseX ? 1 : -1;
+  const dir = fighter.facing;
 
   if (fighter.state === "idle") {
     const breathe = Math.sin(time * 0.006 + phaseOffset);
@@ -359,24 +384,24 @@ function updateFighterMotion(fighter, time, dir, phaseOffset) {
       const t = fighter.timer / 10;
       const ease = 1 - Math.pow(1 - t, 3);
       fighter.x = fighter.baseX + dir * ease * 165;
-      fighter.y = fighter.baseY - Math.sin(t * Math.PI) * 58;
-      fighter.angle = dir * 0.22 * ease;
+      fighter.y = fighter.baseY - Math.sin(t * Math.PI) * 76;
+      fighter.angle = dir * 0.24 * ease;
       fighter.scaleX = 1.12;
-      fighter.scaleY = 0.92;
-    } else if (fighter.timer < 18) {
+      fighter.scaleY = 0.94;
+    } else if (fighter.timer < 20) {
       fighter.x = fighter.baseX + dir * 165;
-      fighter.y = fighter.baseY - 12;
-      fighter.angle = dir * 0.25;
+      fighter.y = fighter.baseY - 48;
+      fighter.angle = dir * 0.26;
       fighter.scaleX = 1.16;
-      fighter.scaleY = 0.9;
-    } else if (fighter.timer < 34) {
-      const back = (fighter.timer - 18) / 16;
+      fighter.scaleY = 0.94;
+    } else if (fighter.timer < 36) {
+      const back = (fighter.timer - 20) / 16;
       const easeBack = 1 - Math.pow(1 - back, 2);
       fighter.x = fighter.baseX + dir * 165 * (1 - easeBack);
-      fighter.y = fighter.baseY - 12 * (1 - easeBack);
-      fighter.angle = dir * 0.25 * (1 - easeBack);
+      fighter.y = fighter.baseY - 48 * (1 - easeBack);
+      fighter.angle = dir * 0.26 * (1 - easeBack);
       fighter.scaleX = 1 + 0.16 * (1 - easeBack);
-      fighter.scaleY = 1 - 0.1 * (1 - easeBack);
+      fighter.scaleY = 1 - 0.06 * (1 - easeBack);
     } else {
       fighter.state = "idle";
     }
@@ -400,14 +425,14 @@ function updateFighterMotion(fighter, time, dir, phaseOffset) {
       fighter.angle = dir * 0.42 * ease;
       fighter.scaleX = 1.22;
       fighter.scaleY = 1.08;
-    } else if (fighter.timer < 26) {
+    } else if (fighter.timer < 28) {
       fighter.x = fighter.baseX + dir * 201;
       fighter.y = fighter.baseY - 118;
       fighter.angle = dir * 0.44;
       fighter.scaleX = 1.26;
       fighter.scaleY = 1.1;
-    } else if (fighter.timer < 42) {
-      const back = (fighter.timer - 26) / 16;
+    } else if (fighter.timer < 44) {
+      const back = (fighter.timer - 28) / 16;
       const easeBack = back * back;
       fighter.x = fighter.baseX + dir * 201 * (1 - easeBack);
       fighter.y = fighter.baseY - 118 * (1 - easeBack);
@@ -417,16 +442,29 @@ function updateFighterMotion(fighter, time, dir, phaseOffset) {
     } else {
       fighter.state = "idle";
     }
-  } else if (fighter.state === "dodge") {
+  } else if (fighter.state === "block") {
+    // Terbang menyongsong ke titik benturan udara melawan penyerang
     fighter.timer++;
-    const t = Math.min(1, fighter.timer / 22);
+    const t = Math.min(1, fighter.timer / 12);
     const arc = Math.sin(t * Math.PI);
-    fighter.x = fighter.baseX - dir * arc * 75;
-    fighter.y = fighter.baseY - arc * 36;
-    fighter.angle = -dir * 0.26 * arc;
-    fighter.scaleX = 1 + arc * 0.1;
-    fighter.scaleY = 1 - arc * 0.14;
+    fighter.x = fighter.baseX + dir * arc * 68;
+    fighter.y = fighter.baseY - arc * 56;
+    fighter.angle = dir * 0.2 * arc;
+    fighter.scaleX = 1.1 + arc * 0.08;
+    fighter.scaleY = 0.96;
     if (fighter.timer >= 24) fighter.state = "idle";
+  } else if (fighter.state === "dodge") {
+    // Menyelinap lewat bawah sambil meluncur ke posisi baru (hasil tukar baseX)
+    fighter.timer++;
+    const t = Math.min(1, fighter.timer / 26);
+    const ease = 1 - Math.pow(1 - t, 2);
+    const lowDip = Math.sin(t * Math.PI) * 14;
+    fighter.x += (fighter.baseX - fighter.x) * (0.18 + ease * 0.28);
+    fighter.y = fighter.baseY + lowDip;
+    fighter.angle = -dir * 0.16 * Math.sin(t * Math.PI);
+    fighter.scaleX = 1.08;
+    fighter.scaleY = 0.88;
+    if (fighter.timer >= 28) fighter.state = "idle";
   } else if (fighter.state === "hurt") {
     fighter.timer++;
     const shake = Math.sin(fighter.timer * 1.8) * 7;
@@ -440,8 +478,8 @@ function updateFighterMotion(fighter, time, dir, phaseOffset) {
 }
 
 function updateEntities(time) {
-  updateFighterMotion(player, time, 1, 0);
-  updateFighterMotion(enemy, time, -1, 1);
+  updateFighterMotion(player, enemy, 0, time);
+  updateFighterMotion(enemy, player, 1, time);
 
   for (let i = particles.length - 1; i >= 0; i--) {
     const p = particles[i];
@@ -464,10 +502,13 @@ function drawFighter(fighter, fallbackImg) {
   const sprite = getPoseImage(fighter, fallbackImg);
   if (!sprite || !sprite.complete || sprite.naturalWidth === 0) return;
 
+  // Flip horizontal jika arah hadap berbalik dari orientasi asli sprite
+  const flip = fighter.facing !== fighter.initialFacing ? -1 : 1;
+
   ctx.save();
   ctx.translate(fighter.x, fighter.y);
   ctx.rotate(fighter.angle);
-  ctx.scale(fighter.scaleX, fighter.scaleY);
+  ctx.scale(fighter.scaleX * flip, fighter.scaleY);
   ctx.drawImage(sprite, -fighter.width / 2, -fighter.height, fighter.width, fighter.height);
 
   if (fighter.flashTimer > 0) {
