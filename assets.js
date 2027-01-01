@@ -9,9 +9,12 @@ window.GAME_ASSETS = {
     jago_merah: {
       label: "🐓 Jago Merah",
       src: "./ayam-pemain.png",
+      dodgeChance: 0.18,
       poses: {
-        idle: "./ayam-pemain.png",
+        idle: "./ayam-pemain-ready.png",
+        ready: "./ayam-pemain-ready.png",
         attack: "./ayam-pemain-attack.png",
+        jump: "./ayam-pemain-attack.png",
         dodge: "./ayam-pemain-dodge.png",
         hurt: "./ayam-pemain-hurt.png"
       },
@@ -25,9 +28,12 @@ window.GAME_ASSETS = {
     jago_hitam: {
       label: "🐓 Jago Hitam",
       src: "./ayam-lawan.png",
+      dodgeChance: 0.15,
       poses: {
-        idle: "./ayam-lawan.png",
+        idle: "./ayam-lawan-ready.png",
+        ready: "./ayam-lawan-ready.png",
         attack: "./ayam-lawan-attack.png",
+        jump: "./ayam-lawan-attack.png",
         dodge: "./ayam-lawan-dodge.png",
         hurt: "./ayam-lawan-hurt.png"
       },
