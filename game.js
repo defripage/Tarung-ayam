@@ -6,9 +6,10 @@ const catalog = window.GAME_ASSETS || {};
 const fightersCatalog = catalog.fighters || {};
 const fighterKeys = Object.keys(fightersCatalog);
 
+const arenaConfig = catalog.arenas?.saung_utama || { src: "./arena.jpg" };
 const ARENA_SLOTS = {
-  left: { x: 150, y: 670, facing: 1 },
-  right: { x: 390, y: 660, facing: -1 }
+  left: arenaConfig.slots?.left || { x: 150, y: 670, facing: 1 },
+  right: arenaConfig.slots?.right || { x: 390, y: 660, facing: -1 }
 };
 
 let scores = loadScores();
@@ -27,7 +28,6 @@ const timeouts = [];
 const particles = [];
 const damageTexts = [];
 
-const arenaConfig = catalog.arenas?.saung_utama || { src: "./arena.jpg" };
 const imgArena = new Image();
 
 function getFighterConfig(key) {
@@ -52,6 +52,7 @@ function createFighterState(cfg, slot) {
   const state = {
     id: cfg.label || "🐓 Fighter",
     initialFacing: slot.facing,
+    spriteFacing: cfg.spriteFacing ?? 1,
     facing: slot.facing,
     slotSide: slot.facing === 1 ? "left" : "right",
     baseX,
@@ -212,6 +213,7 @@ function syncControls() {
   const startWrap = document.getElementById("start-controls");
   const battleWrap = document.getElementById("battle-controls");
   const resetWrap = document.getElementById("reset-controls");
+  const pickersWrap = document.getElementById("fighter-pickers");
   const selPlayer = document.getElementById("select-player");
   const selEnemy = document.getElementById("select-enemy");
 
@@ -219,6 +221,7 @@ function syncControls() {
   if (startWrap) startWrap.style.display = (!battleStarted && !roundOver) ? "flex" : "none";
   if (btnStart) btnStart.disabled = battleStarted || roundOver;
   if (resetWrap) resetWrap.style.display = roundOver ? "flex" : "none";
+  if (pickersWrap) pickersWrap.style.display = battleStarted ? "none" : "flex";
 
   if (selPlayer) {
     selPlayer.value = playerKey;
@@ -636,7 +639,8 @@ function drawFighter(fighter) {
   const sprite = getPoseImage(fighter);
   if (!sprite || !sprite.complete || sprite.naturalWidth === 0) return;
 
-  const flip = fighter.facing !== fighter.initialFacing ? -1 : 1;
+  const spriteFacing = fighter.spriteFacing ?? 1;
+  const flip = fighter.facing === spriteFacing ? 1 : -1;
 
   ctx.save();
   ctx.translate(fighter.x, fighter.y);
