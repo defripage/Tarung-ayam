@@ -9,14 +9,14 @@ window.GAME_ASSETS = {
     jago_merah: {
       label: "🐓 Jago Merah",
       src: "./ayam-pemain.png",
-      maxHp: 100,
+      maxHp: 110,
       width: 150,
       height: 150,
       particleColor: "#a13110",
       baseX: 150,
       baseY: 670,
       stats: {
-        attackPower: 14,
+        attackPower: 15,
         attackSpeed: 1.0,
         critRate: 0.25,
         blockRate: 0.15
@@ -39,7 +39,7 @@ window.GAME_ASSETS = {
     jago_hitam: {
       label: "🐓 Jago Hitam",
       src: "./ayam-lawan.png",
-      maxHp: 100,
+      maxHp: 110,
       width: 160,
       height: 160,
       particleColor: "#222222",
