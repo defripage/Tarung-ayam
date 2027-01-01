@@ -1,4 +1,9 @@
-* { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  user-select: none;
+}
 
 body {
   background: #120c08;
@@ -8,7 +13,7 @@ body {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-height: 100vh;
+  min-height: 100dvh;
   overflow: hidden;
 }
 
@@ -16,9 +21,9 @@ body {
   position: relative;
   width: 100vw;
   max-width: 480px;
-  height: 100vh;
+  height: 100dvh;
   max-height: 854px;
-  aspect-ratio: 9/16;
+  aspect-ratio: 9 / 16;
   border: 2px solid #5c3a21;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.8);
   overflow: hidden;
@@ -67,6 +72,10 @@ canvas {
   width: 46%;
 }
 
+.status-box--right {
+  text-align: right;
+}
+
 .status-name {
   font-size: 13px;
   font-weight: bold;
@@ -97,19 +106,51 @@ canvas {
   margin-top: 2px;
 }
 
-.controls {
-  position: relative;
-  bottom: 25px;
+.status-box--left {
+  text-align: left;
+}
+
+.bottom-bar {
+  position: absolute;
   left: 15px;
   right: 15px;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 20;
+}
+
+.fighter-pickers {
+  display: flex;
+  gap: 8px;
+}
+
+.fighter-pickers select {
+  flex: 1;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid #d4af37;
+  background: rgba(24, 14, 8, 0.92);
+  color: #ffd700;
+  font-size: 12px;
+  font-weight: bold;
+  outline: none;
+}
+
+.fighter-pickers select:disabled {
+  opacity: 0.55;
+}
+
+.controls {
   display: flex;
   gap: 10px;
-  z-index: 10;
+  width: 100%;
 }
 
 button {
   flex: 1;
-  padding: 14px 8px;
+  padding: 13px 8px;
   border: 2px solid #ffd700;
   background: linear-gradient(to bottom, #8a4513, #522506);
   color: #fff;
