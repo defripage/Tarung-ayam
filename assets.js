@@ -75,6 +75,7 @@ window.GAME_ASSETS = {
       width: 160,
       height: 160,
       footOffsetY: 0,
+      spriteFacing: -1, 
       particleColor: "#222222",
       stats: {
         attackPower: 13,
@@ -104,6 +105,7 @@ window.GAME_ASSETS = {
       width: 160,
       height: 160,
       footOffsetY: 0,
+      spriteFacing: -1, 
       particleColor: "#444444",
       stats: {
         attackPower: 13,
