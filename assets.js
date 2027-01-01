@@ -17,12 +17,12 @@ window.GAME_ASSETS = {
       baseY: 670,
       stats: {
         attackPower: 14,
-        attackSpeed: 1.1,
+        attackSpeed: 1.0,
         critRate: 0.25,
         blockRate: 0.15
       },
       dodgeChance: 0.18,
-      jumpPower: 1.35,
+      jumpPower: 1.30,
       healChance: 0.28,
       healAmount: 25,
       healsLeft: 2,
@@ -47,14 +47,14 @@ window.GAME_ASSETS = {
       baseY: 660,
       stats: {
         attackPower: 13,
-        attackSpeed: 1.0,
+        attackSpeed: 1.2,
         critRate: 0.2,
         blockRate: 0.22
       },
-      dodgeChance: 0.15,
-      jumpPower: 1.3,
-      healChance: 0.25,
-      healAmount: 22,
+      dodgeChance: 0.20,
+      jumpPower: 1.30,
+      healChance: 0.28,
+      healAmount: 25,
       healsLeft: 2,
       poses: {
         idle: "./ayam-lawan-ready.png",
