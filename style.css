@@ -98,7 +98,7 @@ canvas {
 }
 
 .controls {
-  position: absolute;
+  position: relative;
   bottom: 25px;
   left: 15px;
   right: 15px;
