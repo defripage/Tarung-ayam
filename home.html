@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Profil Saung Ayam</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0 auto; max-width: 540px; padding: 16px 16px 90px; background: #2b1a0d; color: #fff3e0; font-family: sans-serif; }
+    input { width: 100%; font-size: 22px; font-weight: bold; padding: 8px; background: transparent; color: inherit; border: 0; border-bottom: 2px solid #ffb300; }
+    .card { display: flex; gap: 12px; width: 100%; margin-bottom: 12px; padding: 12px; text-align: left; font: inherit; color: inherit; background: #432a16; border: 3px solid transparent; border-radius: 14px; }
+    .card.on { border-color: #ffb300; }
+    .card img { width: 110px; height: 110px; object-fit: contain; align-self: center; }
+    .info { flex: 1; }
+    h2 { margin: 0; font-size: 17px; }
+    p { margin: 4px 0 8px; font-size: 13px; }
+    .stat { display: grid; grid-template-columns: 52px 1fr 34px; gap: 6px; align-items: center; font-size: 12px; }
+    .stat i { height: 7px; background: #1c1008; border-radius: 4px; overflow: hidden; }
+    .stat b { display: block; height: 100%; background: #ffb300; }
+    .stat em { font-style: normal; text-align: right; }
+    .fight { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); width: min(508px, calc(100% - 32px)); padding: 16px; text-align: center; font-weight: bold; text-decoration: none; color: #fff; background: #c62828; border-radius: 14px; }
+  </style>
+</head>
+<body>
+  <input id="owner" maxlength="20" aria-label="Nama pemilik">
+  <p id="total"></p>
+  <div id="list"></div>
+  <a class="fight" href="arena.html">BERTARUNG</a>
+
+  <script src="assets.js"></script>
+  <script src="data.js"></script>
+  <script src="profile.js"></script>
+</body>
+</html>
